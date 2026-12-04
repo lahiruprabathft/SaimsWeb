@@ -33,6 +33,18 @@ MYSQL_SERVER_PUBLIC_KEY_FILE="C:/path/to/mysql/public_key.pem"
 
 Restart `npm start` after changing the settings. The same connection settings apply to the website and the account setup command. The public key authenticates the password exchange for the loopback connection. Use verified TLS for hosted MySQL.
 
+## Hosted MySQL certificate trust
+
+Use the database hostname supplied by your hosting provider and set `MYSQL_TLS=true`. If Node reports a self-signed certificate in the chain, request the provider's MySQL TLS CA certificate or PEM bundle and the hostname covered by the server certificate. Save the bundle on the machine running SAIMS and set `MYSQL_TLS_CA_FILE` to its absolute path.
+
+```dotenv
+MYSQL_HOST=mysql.example.com
+MYSQL_TLS=true
+MYSQL_TLS_CA_FILE="C:/path/to/provider-mysql-ca.pem"
+```
+
+Set this in `Source/.env` when testing from your PC, or in `App_Data/site.env` on IIS. Update the path for each machine. The website and CMS account setup both verify the certificate chain and hostname. Before using the CMS against a hosted database, confirm that it has the SAIMS schema and seed.
+
 ## Set up MySQL and the first administrator
 
 Use MySQL 8.0.16+ with InnoDB. Create a dedicated empty database through your hosting panel or MySQL Workbench. Select it and import these files in order.
