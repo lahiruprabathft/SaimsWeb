@@ -294,3 +294,13 @@ article:has(>.page-intro) .editorial-section .page-columns > section + section {
   .mobile-menu summary { cursor: pointer; font-weight: 750; padding: 11px 0; }
   .mobile-menu details a { padding-inline-start: 16px; }
 }
+
+.cms-public-gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 12px; margin-top: 18px; }
+.cms-public-gallery img { width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 6px; }
+.cms-public-gallery img:only-child { aspect-ratio: auto; }
+.journey-photo:has(.cms-public-gallery) { aspect-ratio: auto; }
+.journey-photo .journey-primary { aspect-ratio: 2 / 1; }
+.journey-photo .cms-public-gallery { padding: 0 12px 12px; }
+.pos-showcase .cms-public-gallery { padding: 0 12px 12px; }
+
+.cms-page-gallery { padding-block: 0 3rem; }

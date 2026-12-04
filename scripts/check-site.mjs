@@ -158,10 +158,7 @@ try {
     .getByRole("link", { name: "Kitchen order tickets" })
     .click();
   await page.waitForURL("**/features/kitchen-order-tickets");
-  assert.equal(
-    await page.getByRole("heading", { name: "Send clear order details to the kitchen." }).count(),
-    1,
-  );
+  await page.getByRole("heading", { name: "Send clear order details to the kitchen." }).waitFor({ state: "visible" });
   await page.goto(base + "/", { waitUntil: "networkidle" });
   const mediaResponse = page.waitForResponse((response) =>
     response.url().includes("saims-introduction-demo.mp4"),

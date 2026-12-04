@@ -52,8 +52,9 @@ Use MySQL 8.0.16+ with InnoDB. Create a dedicated empty database through your ho
 1. `deployment/mysql/schema.sql`
 2. `deployment/mysql/seed.sql`
 3. `deployment/mysql/cms.sql`
+4. `deployment/mysql/cms-studio.sql`
 
-For an earlier installation using the original schema and seed, back up the database and apply `cms.sql` only. The new CMS manages versioned website documents in `cms_documents`. The included public catalog provides the initial website content. Editing legacy seed rows in `pages`, `features`, `modules` or `blog_posts` does not change the website. Leads, administrator roles, settings and audit history use the original tables.
+For an existing SAIMS CMS, back up the database and apply only `cms-studio.sql`. For an older database that has the original schema and seed without the CMS, apply `cms.sql` first. The new CMS manages versioned website documents in `cms_documents`. The included public catalog provides the initial website content. Editing legacy seed rows in `pages`, `features`, `modules` or `blog_posts` does not change the website. Leads, administrator roles, settings and audit history use the original tables.
 
 Set `CMS_ACCOUNT_PASSWORD` in your local shell environment with a unique password of at least 14 characters. Use a local, protected prompt or environment file and remove the value after creating the account. The site's runtime environment does not need this variable.
 
@@ -65,21 +66,20 @@ For more staff, use the same command with the `Administrator`, `Content Manager`
 
 ## Using the CMS
 
-- **Content** edits the existing page headings, intros, content sections, SEO titles, descriptions and cover images. Save a private draft or publish the current content. Content pages use editable body sections. The homepage, product and feature pages retain their site components, navigation and calls to action from source.
-- **New article** accepts a URL such as `/blog/a-restaurant-pos-guide` or `/updates/new-pos-feature`. Published entries are added to the listings and sitemap automatically. An unpublished article returns a 404. Admin-only activity is excluded from the sitemap.
-- **Media** accepts JPEG, PNG or WebP up to 1 MB and 3,200 pixels on either axis. Add descriptive alt text and then select the image as a cover. Uploaded images are public and stored in MySQL. The seven generated photos are illustrative. Replace a cover with your own photography or a genuine product screenshot when available.
-- **Leads** shows stored contact messages and demo requests. Open an item to change its status, add private notes or retry an SMTP notification. A successful browser confirmation means the submission was committed to MySQL.
-- **Settings** controls the public tagline, footer description, email address and phone number. The contact links appear once the values are set.
-- **Activity** shows recent publication, media, lead and website-setting changes. Staff access is scoped by role. Editors can save drafts, and publishing requires the relevant permission.
+- Open the matching content group, select a page and edit its heading, intro, body sections and SEO metadata. Add up to five images per body section or named placement. The first image fills the named placement and further images appear as a gallery. Cover and social images are edited separately. The preview tab shows the draft content, and the public page uses the published version.
+- **Media library** accepts JPEG, PNG and WebP. Select up to 12 files per batch, each up to 6 MB and 16 megapixels. Add descriptive alt text. The CMS removes image metadata and stores optimized WebP up to 1,600 pixels on the longest edge, with 480- and 960-pixel alternatives where useful. Browsers can choose the appropriate size, and below-the-fold images load lazily.
+- **Publishing** supports private drafts, submission for review, publishing, unpublishing and revision history. Publishing requires permission. Published articles and product updates appear in their listings and sitemap. Use **SEO overview** to review titles, descriptions, duplicate metadata, image tags and indexing settings. Google Search Console metrics are tracked separately in Google's tools.
+- **Lead inbox** shows contact and demo submissions. Staff with lead access can change status, add private notes or send a reply from the configured SMTP sender. Set `SMTP_REPLY_TO` to the mailbox you monitor for responses. The inbox keeps outbound reply history and SMTP acceptance status. Replies from customers arrive at the reply-to mailbox.
+- **Settings** controls the public tagline, footer description, email address and phone number. **Activity** records key changes. Staff with team-management permission can revoke another staff member's sessions.
 
 ## SmarterASP.NET IIS deployment
 
-The final download includes a separate `IIS-Release` folder with the compiled app. Upload its **contents** to the website root. Keep `.output`, `App_Data`, `iis-start.cjs` and `web.config` together. The release bundle has its runtime libraries and does not require a package install on IIS.
+Build on Windows x64 with `bun install --frozen-lockfile` and `npm.cmd run build` so the bundle includes the Windows binaries used for image processing. Stage the compiled `.output` directory together with `App_Data`, `iis-start.cjs` and `web.config` from `deployment/iis`, then upload them to the website root. Use the bundle built for the host platform.
 
 1. In the hosting control panel set up the website and SSL, and enable Node.js for the site. Use a Windows x64 Node runtime compatible with the build. If the default runtime is older, follow the host's [custom Node.js runtime instructions](https://www.smarterasp.net/support/kb/a2205/how-to-custom-nodejs-version-with-our-server.aspx).
 2. Create `App_Data/site.env` from `App_Data/site.env.example` on the host. Set the website's exact HTTPS origin and MySQL values. Keep the environment file and credentials on the host. Verify that a request to `/App_Data/site.env` is denied. The launcher takes its port from IIS.
 3. Import the MySQL scripts and create an administrator. Verify the homepage, one interior page, the image responses and `/admin` over HTTPS. Confirm the published version changes when you publish an edit, and verify the sitemap and canonical URLs use the live domain.
-4. Publish your approved Privacy Policy and Terms in the CMS. Leave them excluded from search until ready. Turn on `LEADS_ENABLED=true` only once the privacy copy and contact details are ready. Configure SMTP if you want email notifications. If SMTP fails, the app retains the saved submission and the pending notification remains available for retry.
+4. Publish your approved Privacy Policy and Terms in the CMS. Leave them excluded from search until ready. Turn on `LEADS_ENABLED=true` only once the privacy copy and contact details are ready. Configure SMTP for email notifications and staff replies. If SMTP fails, the app retains the saved submission and the pending notification remains available for retry.
 5. Set `SEARCH_INDEXING=true` when you want the production site indexed. Staging defaults to blocked crawling and each page is configured for noindex. Submit the live sitemap in Google Search Console and measure field performance once the site receives traffic.
 
 The package targets [SmarterASP.NET's Node IIS configuration](https://www.smarterasp.net/support/kb/a1970/quick-start-node_js.aspx). Production hosting, real SMTP relay, domain DNS and field Core Web Vitals must be verified against the live account.

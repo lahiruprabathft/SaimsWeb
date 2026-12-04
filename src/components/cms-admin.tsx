@@ -1,389 +1,243 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { ArrowUpRight, FileText, ImagePlus, Inbox, ListChecks, LogOut, Plus, Settings } from "lucide-react";
-import { Link } from "@tanstack/react-router";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Activity as ActivityIcon, ArrowRight, BarChart3, Building2, ChevronDown, ExternalLink, FileText, Home, Image, Inbox as InboxIcon, Layers, LayoutPanelTop, ListChecks, LogOut, Megaphone, Menu, Newspaper, Plus, Search, Settings as SettingsIcon, Users, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type { DocumentContent, ManagedDocument, SiteSettings } from "@/lib/cms-model";
+import { documentGroup } from "@/lib/editorial-placements";
+import type { ManagedDocument } from "@/lib/cms-model";
+import { Editor, newDocument } from "./studio/editor";
+import { Audit, Inbox, Media, PanelTitle, ResultState, Seo, Settings, Team } from "./studio/operations";
+import { cms, date, message, setCsrfToken, StudioError, useStudioData, type OpenView, type Overview, type Staff, type StudioLocation, type Summary } from "./studio/api";
 
-type Staff = { displayName: string; permissions: string[] };
-type MediaItem = { image: string; alt: string };
-type InboxItem = {
-  id: string; subject: string; email: string; name: string; message: string | null;
-  notes: string | null; status: string; createdAt: string; notification: string | null;
-  phone?: string; businessType?: string; outlets?: number; currentSystem?: string; interests?: string[];
-};
-const initial: DocumentContent = { title: "", description: "", heading: "", intro: "", sections: [], noindex: false };
-const kinds = {
-  contact: { title: "Contact messages", status: ["New", "In Progress", "Responded", "Closed"] },
-  demo: { title: "Demo requests", status: ["New", "Contacted", "Qualified", "Converted", "Closed"] },
-};
+const groups = [
+  { key: "homepage", label: "Homepage", Icon: LayoutPanelTop },
+  { key: "pages", label: "Site pages", Icon: FileText },
+  { key: "features", label: "POS features", Icon: Layers },
+  { key: "solutions", label: "Industry solutions", Icon: Building2 },
+  { key: "modules", label: "Platform modules", Icon: ListChecks },
+  { key: "articles", label: "Articles", Icon: Newspaper },
+  { key: "updates", label: "Product updates", Icon: Megaphone },
+];
+const operations = [
+  { key: "seo", label: "SEO", Icon: BarChart3, permission: "seo.manage" },
+  { key: "media", label: "Media library", Icon: Image, permission: "media.manage" },
+  { key: "inbox", label: "Lead inbox", Icon: InboxIcon, permission: "leads.manage" },
+  { key: "team", label: "Team & access", Icon: Users, permission: "users.manage" },
+  { key: "activity", label: "Activity log", Icon: ActivityIcon, permission: "audit.read" },
+  { key: "settings", label: "Settings", Icon: SettingsIcon, permission: "settings.manage" },
+];
+const labelFor = (path: string) => groups.find((group) => group.key === documentGroup(path))?.label ?? "Site pages";
 
-class ApiError extends Error {
-  constructor(public status: number, message: string) { super(message); }
+function Brand() {
+  return <a href="/" className="studio-brand"><span><img width={38} height={38} src="/favicon.png" alt="" /> SAIMS</span></a>;
 }
-async function request<T>(location: string, method = "GET", body?: unknown): Promise<T> {
-  const response = await fetch(`/api/cms/${location}`, {
-    method,
-    ...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
-    cache: "no-store",
-  });
-  const data = await response.json();
-  if (!response.ok) throw new ApiError(response.status, data.fields?.[0] ? `${data.fields[0].field || "Content"}: ${data.fields[0].message}` : data.message);
-  return data as T;
-}
-const errorText = (error: unknown) => error instanceof Error ? error.message : "The action could not be completed.";
 
-export function CmsAdmin() {
-  const [staff, setStaff] = useState<Staff | null>();
-  const [message, setMessage] = useState("");
+export function CmsAdmin({ location, open }: { location: StudioLocation; open: OpenView }) {
+  const [user, setUser] = useState<Staff | null>();
+  const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  function establish(account: Staff) { setCsrfToken(account.csrfToken); setUser(account); }
   useEffect(() => {
-    request<Staff>("session").then(setStaff).catch((error) => {
-      if (error.status !== 401) setMessage(errorText(error));
-      setStaff(null);
+    cms<Staff>("session").then(establish).catch((failure: unknown) => {
+      if (!(failure instanceof StudioError) || failure.status !== 401) setError(message(failure));
+      setUser(null);
     });
   }, []);
-  async function signIn(event: FormEvent<HTMLFormElement>) {
+  async function login(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    setBusy(true);
-    setMessage("");
+    const fields = new FormData(event.currentTarget);
+    setBusy(true); setError("");
     try {
-      await request("login", "POST", { email: String(form.get("email") || "").trim(), password: form.get("password") });
-      setStaff(await request<Staff>("session"));
-    } catch (error) {
-      setMessage(errorText(error));
-    } finally {
-      setBusy(false);
-    }
+      await cms("login", "POST", { email: String(fields.get("email")).trim(), password: fields.get("password") });
+      establish(await cms<Staff>("session"));
+    } catch (failure) { setError(message(failure)); }
+    finally { setBusy(false); }
   }
-  async function signOut() {
-    setMessage("");
-    try {
-      await request("logout", "POST", {});
-      setStaff(null);
-    } catch (error) {
-      setMessage(errorText(error));
-    }
+  async function logout() {
+    setError("");
+    try { await cms("logout", "POST", {}); setCsrfToken(""); setUser(null); }
+    catch (failure) { setError(message(failure)); }
   }
-  if (staff) return <Workspace staff={staff} signOut={signOut} signOutError={message} />;
-  return <main className="cms-login">
-    <div className="cms-login-card">
-      <Link to="/" className="cms-logo"><img width={40} height={40} src="/favicon.png" alt="" /> SAIMS</Link>
-      <h1>Website administration</h1>
-      {staff === undefined ? <p role="status">Checking your session…</p> : <form onSubmit={signIn} method="post" action="/api/cms/login" className="cms-form">
-        <label>Email<input name="email" type="email" autoComplete="username" required /></label>
-        <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
-        {message && <p role="alert" className="cms-error">{message}</p>}
-        <Button type="submit" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</Button>
+  if (user) return <Workspace location={location} open={open} staff={user} signOut={logout} error={error} />;
+  return <main className="studio-login">
+    <div className="studio-login-card">
+      <Brand /><h1>Website administration</h1><p className="studio-muted">Sign in to manage SAIMS website content.</p>
+      {user === undefined ? <p role="status">Checking your session…</p> : <form onSubmit={login} method="post" action="/api/cms/login" className="studio-form">
+        <label>Email<input type="email" name="email" autoComplete="username" required /></label>
+        <label>Password<input type="password" name="password" autoComplete="current-password" required /></label>
+        {error && <p role="alert" className="studio-error">{error}</p>}
+        <Button className="studio-gold" type="submit" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</Button>
       </form>}
     </div>
   </main>;
 }
 
-function Workspace({ staff, signOut, signOutError }: { staff: Staff; signOut: () => void; signOutError: string }) {
-  const permissions = staff.permissions;
-  const panels = [
-    { id: "content", name: "Content", Icon: FileText, can: permissions.includes("pages.read") || permissions.includes("blog.read") },
-    { id: "media", name: "Media", Icon: ImagePlus, can: permissions.includes("media.manage") },
-    { id: "leads", name: "Leads", Icon: Inbox, can: permissions.includes("leads.manage") },
-    { id: "settings", name: "Settings", Icon: Settings, can: permissions.includes("settings.manage") },
-    { id: "audit", name: "Activity", Icon: ListChecks, can: permissions.includes("audit.read") },
-  ].filter((item) => item.can);
-  const [panel, setPanel] = useState(panels[0]?.id);
-  return <div className="cms-workspace">
-    <header className="cms-top">
-      <Link to="/" className="cms-logo"><img width={32} height={32} src="/favicon.png" alt="" /> SAIMS</Link>
-      <div className="cms-account"><span>{staff.displayName}</span><Button variant="outline" onClick={signOut}><LogOut aria-hidden /> Sign out</Button></div>
-    </header>
-    <div className="cms-body">
-      <aside><nav aria-label="CMS navigation">{panels.map(({ id, name, Icon }) =>
-        <button key={id} type="button" aria-current={panel === id ? "page" : undefined} onClick={() => setPanel(id)}><Icon size={18} aria-hidden /> {name}</button>)}
-      </nav></aside>
-      <main className="cms-main">
-        {signOutError && <p className="cms-error" role="alert">{signOutError}</p>}
-        {panel === "content" && <ContentPanel permissions={permissions} />}
-        {panel === "media" && <MediaPanel />}
-        {panel === "leads" && <LeadsPanel />}
-        {panel === "settings" && <SettingsPanel />}
-        {panel === "audit" && <AuditPanel />}
-        {!panel && <p>Your role has no website permissions.</p>}
-      </main>
+function Workspace({ staff, location, open, signOut, error }: {
+  staff: Staff; location: StudioLocation; open: OpenView; signOut: () => void; error: string;
+}) {
+  const [sidebar, setSidebar] = useState(false);
+  const [account, setAccount] = useState(false);
+  const [search, setSearch] = useState("");
+  const [globalFilter, setGlobalFilter] = useState("");
+  const can = (key: string) => staff.permissions.includes(key);
+  const editorial = groups.filter(({ key }) => can(key === "articles" || key === "updates" ? "blog.read" : "pages.read"));
+  const allowed = operations.filter((item) => can(item.permission));
+  const view = location.view ?? "overview";
+  const documentList = useStudioData<ManagedDocument[]>("documents",
+    view === "search" || editorial.some((item) => item.key === view));
+  const overview = useStudioData<Overview>("overview", view === "overview");
+  const group = editorial.find((item) => item.key === view);
+  const activePath = location.page ?? (view === "homepage" && !location.new ? "/" : undefined);
+  const current = documentList.data?.find((item) => item.path === activePath);
+  const origin = typeof window !== "undefined" ? window.location.origin : "";
+  const initials = staff.displayName.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part.charAt(0).toUpperCase()).join("");
+  const focusPage = (path: string) => go({ view: documentGroup(path), page: path });
+  function go(next: StudioLocation) { setSidebar(false); open(next); }
+  function openGroup(key: string) {
+    go(key === "homepage" ? { view: key, page: "/" } : { view: key });
+  }
+  function entrySaved(entry: ManagedDocument) {
+    if (location.new) focusPage(entry.path);
+    documentList.refresh();
+    overview.refresh();
+  }
+
+  function content(): ReactNode {
+    if (view === "overview") return <Dashboard data={overview.data} pending={overview.pending} error={overview.error} canWrite={can("blog.write")} go={go} focusPage={focusPage} />;
+    if (group || view === "search") {
+      if (location.new && can("blog.write") && (view === "articles" || view === "updates")) {
+        const entry = { path: view === "updates" ? "/updates/" : "/blog/", revision: 0, draft: newDocument, published: null };
+        return <Editor key={entry.path} entry={entry} staff={staff} origin={origin} onBack={() => openGroup(view)} onSaved={entrySaved} />;
+      }
+      if (current) return <Editor entry={current} key={current.path} staff={staff} origin={origin} onBack={() => openGroup(view)} onSaved={entrySaved} />;
+      if (activePath) {
+        return <><ResultState pending={documentList.pending} error={documentList.error} />
+          {!documentList.pending && !documentList.error && <p>This page is unavailable.</p>}</>;
+      }
+      const docs = (documentList.data ?? []).filter((item) => view === "search" ? `${item.path} ${item.draft.heading}`.toLowerCase().includes(globalFilter) : documentGroup(item.path) === view);
+      return <DocumentList docs={docs} title={group?.label ?? "Search content"} pending={documentList.pending} error={documentList.error}
+        newArticle={(view === "articles" || view === "updates") && can("blog.write") ? () => go({ view, new: true }) : undefined} select={focusPage} />;
+    }
+    const selected = allowed.find((item) => item.key === view);
+    if (!selected) return <p>This section is unavailable for your account.</p>;
+    if (view === "seo") return <Seo openDocument={focusPage} />;
+    if (view === "media") return <Media />;
+    if (view === "inbox") return <Inbox kind={location.kind ?? "demo"} leadId={location.lead} open={go} />;
+    if (view === "team") return <Team />;
+    if (view === "activity") return <Audit />;
+    return <Settings />;
+  }
+
+  return <div className="studio">
+    <a className="studio-skip" href="#studio-main">Skip to content</a>
+    <aside id="studio-sidebar" className={`studio-side${sidebar ? " is-open" : ""}`}>
+      <Brand />
+      <nav aria-label="CMS navigation">
+        <button type="button" aria-current={view === "overview" ? "page" : undefined} onClick={() => openGroup("overview")}><Home aria-hidden /> Overview</button>
+        {editorial.length > 0 && <p>Website content</p>}
+        {editorial.map(({ key, label, Icon }) => <button type="button" key={key} aria-current={view === key ? "page" : undefined} onClick={() => openGroup(key)}><Icon aria-hidden /> {label}</button>)}
+        {allowed.length > 0 && <p>Operations</p>}
+        {allowed.map(({ key, label, Icon }) => <button type="button" key={key} aria-current={view === key ? "page" : undefined} onClick={() => openGroup(key)}><Icon aria-hidden /> {label}</button>)}
+      </nav>
+      <a href="/" target="_blank" rel="noreferrer" className="studio-live-link"><ExternalLink aria-hidden size={16} /> View public site</a>
+    </aside>
+    <div className="studio-content">
+      <header className="studio-topbar">
+        <div className="studio-top-title"><button className="studio-nav-toggle" type="button" aria-controls="studio-sidebar" aria-expanded={sidebar}
+          aria-label={sidebar ? "Close navigation" : "Open navigation"} onClick={() => setSidebar(!sidebar)}>{sidebar ? <X /> : <Menu />}</button><strong>Website CMS</strong></div>
+        <div className="studio-toolbar">
+          {editorial.length > 0 && <form className="studio-global-search" role="search" onSubmit={(event) => {
+            event.preventDefault(); setGlobalFilter(search.trim().toLowerCase()); go({ view: "search" });
+          }}>
+            <label><Search size={17} aria-hidden /><span className="sr-only">Search website content</span><input type="search" value={search} placeholder="Search content…" onChange={(event) => setSearch(event.target.value)} /></label>
+          </form>}
+          <div className="studio-account">
+            <button type="button" aria-label={`${initials} · Account menu for ${staff.displayName}`} aria-expanded={account} onClick={() => setAccount(!account)}>
+              <span aria-hidden="true">{initials}</span><ChevronDown size={14} aria-hidden />
+            </button>
+            {account && <div className="studio-account-menu"><strong>{staff.displayName}</strong><button type="button" onClick={() => void signOut()}><LogOut size={16} aria-hidden /> Sign out</button></div>}
+          </div>
+        </div>
+      </header>
+      <main id="studio-main" className="studio-main">{error && <p role="alert" className="studio-error">{error}</p>}{content()}</main>
     </div>
   </div>;
 }
 
-function ContentPanel({ permissions }: { permissions: string[] }) {
-  const [documents, setDocuments] = useState<ManagedDocument[]>([]);
-  const [document, setDocument] = useState<ManagedDocument | null>(null);
-  const [library, setLibrary] = useState<MediaItem[]>([]);
-  const [filter, setFilter] = useState("");
-  const [status, setStatus] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [ready, setReady] = useState(false);
-  const [dirty, setDirty] = useState(false);
-  function refresh() {
-    setError("");
-    request<ManagedDocument[]>("documents").then(setDocuments).catch((error) => setError(errorText(error))).finally(() => setReady(true));
-  }
-  const canUseMedia = permissions.includes("media.manage");
-  useEffect(() => { refresh(); }, []);
-  useEffect(() => {
-    if (canUseMedia) request<MediaItem[]>("media").then(setLibrary).catch(() => setLibrary([]));
-  }, [canUseMedia]);
-  const draft = document?.draft;
-  const article = /^\/(blog|updates)\//.test(document?.path ?? "");
-  const canWrite = permissions.includes(article ? "blog.write" : "pages.write");
-  const canPublish = permissions.includes("content.publish");
-  function select(next: ManagedDocument) {
-    if (dirty && !window.confirm("Discard unsaved edits to this document?")) return;
-    setDocument(next);
-    setError("");
-    setStatus("");
-    setDirty(false);
-  }
-  function change(partial: Partial<DocumentContent>) {
-    if (!document) return;
-    setDirty(true);
-    setDocument({ ...document, draft: { ...document.draft, ...partial } });
-  }
-  async function save(action: "draft" | "publish" | "unpublish") {
-    if (!document || busy) return;
-    setBusy(true);
-    setError("");
-    setStatus("");
-    try {
-      const next = await request<ManagedDocument>("documents", "PUT", { path: document.path, revision: document.revision, content: document.draft, action });
-      setDocument(next);
-      setDirty(false);
-      setDocuments((previous) => [...previous.filter((item) => item.path !== next.path), next].sort((a, b) => a.path.localeCompare(b.path)));
-      setStatus(action === "publish" ? "Published. The public page now uses this version." : action === "unpublish" ? "Removed from the public site." : "Draft saved.");
-    } catch (error) {
-      setError(errorText(error));
-    } finally {
-      setBusy(false);
-    }
-  }
-  const visible = documents.filter((item) => `${item.path} ${item.draft.title}`.toLowerCase().includes(filter.toLowerCase()));
+function StatePill({ item }: { item: { inReview?: boolean | undefined; published: boolean; changed?: boolean | undefined } }) {
+  const state = item.inReview ? "In review" : item.published && !item.changed ? "Live" : "Draft";
+  return <span className={`studio-pill ${state === "Live" ? "live" : state === "In review" ? "review" : "draft"}`}>{state}</span>;
+}
+function Dashboard({ data, pending, error, canWrite, go, focusPage }: {
+  data?: Overview | undefined; pending: boolean; error?: string | undefined; canWrite: boolean; go: OpenView; focusPage: (path: string) => void;
+}) {
+  const [queue, setQueue] = useState<"review" | "draft">("review");
+  const items = data?.documents ?? [];
+  const matches = items.filter((item) => queue === "review" ? item.inReview : item.changed && !item.inReview).slice(0, 10);
+  const homepage = items.find((item) => item.path === "/");
   return <>
-    <div className="cms-heading"><div><h1>Website content</h1><p>Edit public pages and publish articles or product updates.</p></div>
-      {permissions.includes("blog.write") && <Button variant="outline" onClick={() => select({ path: "/blog/", revision: 0, draft: initial, published: null })}><Plus aria-hidden /> New article</Button>}
+    <PanelTitle title="Overview" note="Review drafts, publishing activity and new enquiries." action={canWrite ?
+      <Button className="studio-gold" type="button" onClick={() => go({ view: "articles", new: true })}><Plus aria-hidden /> New article</Button> : undefined} />
+    <ResultState pending={pending} error={error} />
+    {data && <>
+      <div className="studio-metrics">
+        <Metric label="Awaiting review" value={items.filter((item) => item.inReview).length} />
+        {data.newCount !== null && <Metric label="New enquiries" value={data.newCount} />}
+        <Metric label="Live pages" value={items.filter((item) => item.published).length} />
+      </div>
+      <div className="studio-dashboard-grid">
+        <section className="studio-panel">
+          <div className="studio-row-heading"><h2>Publishing queue</h2><button type="button" className="studio-link" onClick={() => go({ view: "search" })}>View all content</button></div>
+          <nav className="studio-tabs" aria-label="Publishing queue">
+            <button type="button" aria-current={queue === "review" ? "page" : undefined} onClick={() => setQueue("review")}>Needs review</button>
+            <button type="button" aria-current={queue === "draft" ? "page" : undefined} onClick={() => setQueue("draft")}>Drafts</button>
+          </nav>
+          {matches.length ? <SummaryTable items={matches} select={focusPage} /> :
+            <p className="studio-empty">{queue === "review" ? "No pages are waiting for review." : "No unpublished edits in your queue."}</p>}
+          {homepage && <div className="studio-homepage-shortcut">
+            <img src="/images/restaurant-hero-760.webp" width={140} height={85} loading="lazy" alt="" />
+            <div><h3>Homepage</h3><p>Manage homepage content and imagery.</p></div>
+            <button type="button" className="studio-link" onClick={() => focusPage("/")}>Open editor <ArrowRight aria-hidden size={15} /></button>
+          </div>}
+        </section>
+        <div className="studio-side-panels">
+          {data.newCount !== null && <section className="studio-panel"><h2>Latest enquiries</h2>
+            {data.enquiries.length ? data.enquiries.map((item) => <div className="studio-mini-row" key={item.id}>
+              <button type="button" className="studio-link" onClick={() => go({ view: "inbox", kind: item.kind, lead: item.id })}>{item.subject}</button>
+              <p>{item.kind === "demo" ? "Demo request" : "Contact message"} · {item.name}</p>
+            </div>) : <p className="studio-empty">No enquiries yet.</p>}
+            <button type="button" className="studio-link studio-inbox-link" onClick={() => go({ view: "inbox" })}>Open lead inbox <ArrowRight size={15} aria-hidden /></button>
+          </section>}
+          {data.activity.length > 0 && <section className="studio-panel"><h2>Recent activity</h2>
+            {data.activity.map((item) => <div className="studio-mini-row" key={item.id}><strong>{item.action} · {item.details?.path ?? item.entity}</strong><p>{date(item.createdAt)}</p></div>)}
+          </section>}
+        </div>
+      </div>
+    </>}
+  </>;
+}
+
+function Metric({ label, value }: { label: string; value: number }) {
+  return <div><strong>{value}</strong><span>{label}</span></div>;
+}
+function SummaryTable({ items, select }: { items: Summary[]; select: (path: string) => void }) {
+  return <div className="studio-table-wrap"><table className="studio-table">
+    <thead><tr><th scope="col">Content</th><th scope="col">Type</th><th scope="col">Status</th></tr></thead>
+    <tbody>{items.map((item) => <tr key={item.path}><td><button type="button" className="studio-link" onClick={() => select(item.path)}>{item.heading}</button><small>{item.path}</small></td><td>{labelFor(item.path)}</td><td><StatePill item={item} /></td></tr>)}</tbody>
+  </table></div>;
+}
+function DocumentList({ docs, title, pending, error, newArticle, select }: {
+  docs: ManagedDocument[]; title: string; pending: boolean; error?: string | undefined; newArticle?: (() => void) | undefined; select: (path: string) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const visible = docs.filter((entry) => `${entry.path} ${entry.draft.heading}`.toLowerCase().includes(query.trim().toLowerCase()));
+  return <>
+    <PanelTitle title={title} note="Open a document to edit its content, imagery, and search settings."
+      action={newArticle && <Button type="button" className="studio-gold" onClick={newArticle}><Plus aria-hidden /> {title === "Product updates" ? "New product update" : "New article"}</Button>} />
+    <div className="studio-panel">
+      <label className="studio-filter">Filter content<input type="search" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
+      <ResultState pending={pending} error={error} />
+      {!pending && !visible.length ? <p className="studio-empty">No matching documents.</p> :
+        <SummaryTable items={visible.map((entry) => ({ path: entry.path, heading: entry.draft.heading, inReview: Boolean(entry.inReview),
+          published: Boolean(entry.published), changed: JSON.stringify(entry.draft) !== JSON.stringify(entry.published) }))} select={select} />}
     </div>
-    <div className="cms-editor-grid">
-      <div className="cms-document-list">
-        <label>Find a page<input type="search" value={filter} onChange={(event) => setFilter(event.target.value)} /></label>
-        {!ready && <p role="status">Loading pages…</p>}
-        {visible.map((item) => <button key={item.path} type="button" aria-pressed={document?.path === item.path} onClick={() => select(item)}>
-          <span>{item.draft.heading}</span><small>{item.path} · {item.published ? "Live" : "Draft"}</small>
-        </button>)}
-      </div>
-      <div className="cms-panel">
-        {error && <p role="alert" className="cms-error">{error} {error.includes("Reload") && <button type="button" onClick={() => { setDocument(null); setDirty(false); refresh(); }}>Reload documents</button>}</p>}
-        {status && <p role="status" className="cms-success">{status}</p>}
-        {document && draft ? <form className="cms-form" onSubmit={(event) => { event.preventDefault(); void save("draft"); }}>
-          <div className="cms-panel-title">
-            <h2>{draft.heading || "New article"}</h2>
-            {document.published && <a href={document.path} target="_blank" rel="noreferrer">View live <ArrowUpRight size={15} aria-hidden /></a>}
-          </div>
-          <fieldset disabled={!canWrite || busy} className="cms-form">
-            {document.revision === 0 && !document.published && <label>Article URL<input required value={document.path} maxLength={190} placeholder="/blog/article-title or /updates/article-title" onChange={(event) => { setDirty(true); setDocument({ ...document, path: event.target.value }); }} /></label>}
-            <label>Page heading<input required maxLength={140} value={draft.heading} onChange={(event) => change({ heading: event.target.value })} /></label>
-            <label>Intro<textarea required maxLength={600} value={draft.intro} onChange={(event) => change({ intro: event.target.value })} /></label>
-            <div className="cms-editor-divider"><h3>Search & sharing</h3>
-              <label>SEO title <small>{draft.title.length}/70</small><input required maxLength={70} value={draft.title} onChange={(event) => change({ title: event.target.value })} /></label>
-              <label>Meta description <small>{draft.description.length}/180</small><textarea required maxLength={180} value={draft.description} onChange={(event) => change({ description: event.target.value })} /></label>
-              <label className="cms-check"><input type="checkbox" checked={Boolean(draft.noindex)} onChange={(event) => change({ noindex: event.target.checked })} /> Ask search engines to exclude this page</label>
-            </div>
-            <div className="cms-editor-divider"><h3>Cover image</h3>
-              {library.length > 0 && <label>Image library<select value={draft.image ?? ""} onChange={(event) => {
-                const item = library.find((entry) => entry.image === event.target.value);
-                change(item ? { image: item.image, alt: item.alt } : { image: undefined, alt: undefined });
-              }}><option value="">No cover image</option>{draft.image && !library.some((item) => item.image === draft.image) && <option value={draft.image}>Current cover</option>}
-                {library.map((item) => <option key={item.image} value={item.image}>{item.alt}</option>)}</select></label>}
-              {draft.image && <><img width={200} height={110} className="cms-cover" src={draft.image} alt={draft.alt ?? ""} />
-                <label>Image alt text<input maxLength={200} required value={draft.alt ?? ""} onChange={(event) => change({ alt: event.target.value })} /></label></>}
-            </div>
-            <div className="cms-editor-divider"><h3>Content sections</h3>
-              {draft.sections.map((section, index) => <section className="cms-section-editor" key={index}>
-                <div className="cms-panel-title"><h4>Section {index + 1}</h4><button type="button" onClick={() => change({ sections: draft.sections.filter((_, position) => position !== index) })}>Remove section</button></div>
-                <label>Section heading<input required maxLength={120} value={section.heading} onChange={(event) => change({ sections: draft.sections.map((item, position) => position === index ? { ...item, heading: event.target.value } : item) })} /></label>
-                <label>Section text<textarea required maxLength={4000} value={section.body} onChange={(event) => change({ sections: draft.sections.map((item, position) => position === index ? { ...item, body: event.target.value } : item) })} /></label>
-              </section>)}
-              {draft.sections.length < 24 && <Button type="button" variant="outline" onClick={() => change({ sections: [...draft.sections, { heading: "", body: "" }] })}><Plus aria-hidden /> Add section</Button>}
-            </div>
-            <div className="cms-actions">
-              <Button type="submit" variant={canPublish ? "outline" : "default"} disabled={busy}>Save draft</Button>
-              {canPublish && <Button type="button" disabled={busy} onClick={(event) => { if (event.currentTarget.form?.reportValidity()) void save("publish"); }}>Publish</Button>}
-              {article && document.published && canPublish && <Button type="button" variant="ghost" onClick={() => void save("unpublish")}>Unpublish</Button>}
-            </div>
-          </fieldset>
-        </form> : <p>Choose a page from the list to edit it, or create an article.</p>}
-      </div>
-    </div>
-  </>;
-}
-
-function MediaPanel() {
-  const [media, setMedia] = useState<MediaItem[]>([]);
-  const [error, setError] = useState("");
-  const [status, setStatus] = useState("");
-  const [busy, setBusy] = useState(false);
-  useEffect(() => { request<MediaItem[]>("media").then(setMedia).catch((error) => setError(errorText(error))); }, []);
-  async function upload(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const data = new FormData(form);
-    const file = data.get("image");
-    if (!(file instanceof File) || file.size > 1_048_576) return setError("Choose a JPEG, PNG or WebP up to 1 MB.");
-    setBusy(true);
-    setError("");
-    setStatus("");
-    try {
-      const source = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
-      });
-      const item = await request<MediaItem>("media", "POST", { alt: data.get("alt"), base64: source });
-      setMedia((list) => [item, ...list.filter((entry) => entry.image !== item.image)]);
-      setStatus("Image uploaded. Select it from the cover image field in the content editor.");
-      form.reset();
-    } catch (error) {
-      setError(errorText(error));
-    } finally {
-      setBusy(false);
-    }
-  }
-  return <>
-    <div className="cms-heading"><div><h1>Media library</h1><p>Upload an image to use as a page or article cover.</p></div></div>
-    <form onSubmit={upload} className="cms-panel cms-form">
-      <label>Image file<input name="image" type="file" accept="image/webp,image/jpeg,image/png" required /><small>JPEG, PNG or WebP · maximum 1 MB</small></label>
-      <label>Image alt text<input name="alt" required maxLength={200} /></label>
-      <div><Button disabled={busy} type="submit"><ImagePlus aria-hidden /> {busy ? "Uploading…" : "Upload image"}</Button></div>
-      {error && <p role="alert" className="cms-error">{error}</p>}
-      {status && <p role="status" className="cms-success">{status}</p>}
-    </form>
-    <div className="cms-media-grid">{media.map((item) => <figure key={item.image}>
-      <img width={260} height={160} src={item.image} alt={item.alt} loading="lazy" /><figcaption>{item.alt}</figcaption>
-    </figure>)}</div>
-  </>;
-}
-
-function LeadsPanel() {
-  const [kind, setKind] = useState<keyof typeof kinds>("contact");
-  const [leads, setLeads] = useState<InboxItem[]>([]);
-  const [offset, setOffset] = useState(0);
-  const [error, setError] = useState("");
-  const [status, setStatus] = useState("");
-  const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    let active = true;
-    request<InboxItem[]>(`leads?kind=${kind}&offset=${offset}`).then((rows) => { if (active) setLeads(rows); })
-      .catch((error) => { if (active) setError(errorText(error)); });
-    return () => { active = false; };
-  }, [kind, offset]);
-  async function update(event: FormEvent<HTMLFormElement>, lead: InboxItem) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    setBusy(true);
-    setError("");
-    setStatus("");
-    try {
-      const next = { status: String(data.get("status")), notes: String(data.get("notes")) };
-      await request("leads", "PATCH", { ...next, id: lead.id, kind });
-      setLeads((list) => list.map((item) => item.id === lead.id ? { ...item, ...next } : item));
-      setStatus("Lead updated.");
-    } catch (error) { setError(errorText(error)); } finally { setBusy(false); }
-  }
-  async function retry(lead: InboxItem) {
-    setBusy(true);
-    setError("");
-    setStatus("");
-    try {
-      const { result } = await request<{ result: string }>("notifications/retry", "POST", { id: lead.id });
-      setStatus(result === "sent" ? "Notification sent." : result === "unconfigured" ? "SMTP is currently unconfigured." : "This notification is already sent or in progress.");
-      if (result === "sent") setLeads((list) => list.map((item) => item.id === lead.id ? { ...item, notification: "sent" } : item));
-    } catch (error) { setError(errorText(error)); } finally { setBusy(false); }
-  }
-  function switchKind(next: keyof typeof kinds) {
-    if (kind === next) return;
-    setLeads([]);
-    setOffset(0);
-    setKind(next);
-    setStatus("");
-    setError("");
-  }
-  return <>
-    <div className="cms-heading"><div><h1>Lead inbox</h1><p>Follow up on messages and demo requests.</p></div></div>
-    <div className="cms-actions">{Object.entries(kinds).map(([id, config]) => <Button type="button" key={id} disabled={busy} variant={kind === id ? "default" : "outline"} onClick={() => switchKind(id as keyof typeof kinds)}>{config.title}</Button>)}</div>
-    {error && <p role="alert" className="cms-error">{error}</p>}
-    {status && <p role="status" className="cms-success">{status}</p>}
-    <div className="cms-inbox">{leads.length ? leads.map((lead) => <details key={lead.id} className="cms-panel">
-      <summary>{lead.subject} <span>{lead.status}</span></summary>
-      <div className="cms-lead-detail">
-        <p>{lead.name} · <a href={`mailto:${lead.email}`}>{lead.email}</a>{lead.phone ? ` · ${lead.phone}` : ""}</p>
-        <p><time dateTime={lead.createdAt}>{new Date(lead.createdAt).toLocaleString()}</time></p>
-        {lead.businessType && <p>{lead.businessType} · {lead.outlets} outlet(s){lead.currentSystem ? ` · ${lead.currentSystem}` : ""}</p>}
-        {Boolean(lead.interests?.length) && <p>Interests: {lead.interests?.join(", ")}</p>}
-        {lead.message && <p className="cms-lead-message">{lead.message}</p>}
-        <form className="cms-form" onSubmit={(event) => void update(event, lead)}>
-          <label>Lead status<select name="status" defaultValue={lead.status}>{kinds[kind].status.map((value) => <option key={value}>{value}</option>)}</select></label>
-          <label>Internal notes<textarea name="notes" maxLength={4000} defaultValue={lead.notes ?? ""} /></label>
-          <div><Button type="submit" disabled={busy}>Save lead</Button></div>
-        </form>
-        {lead.notification && <p>Email notification: {lead.notification}</p>}
-        {lead.notification && lead.notification !== "sent" && <Button type="button" disabled={busy} variant="outline" onClick={() => void retry(lead)}>Retry notification</Button>}
-      </div>
-    </details>) : <p>No submissions on this page.</p>}</div>
-    <div className="cms-actions"><Button variant="outline" type="button" disabled={!offset || busy} onClick={() => setOffset(offset - 25)}>Previous</Button>
-      <Button variant="outline" type="button" disabled={leads.length !== 25 || busy} onClick={() => setOffset(offset + 25)}>Next</Button></div>
-  </>;
-}
-
-function AuditPanel() {
-  const [records, setRecords] = useState<{ id: string; action: string; entity: string; actor: string; createdAt: string; details?: { path?: string } }[]>([]);
-  const [error, setError] = useState("");
-  useEffect(() => { request<typeof records>("audit").then(setRecords).catch((error) => setError(errorText(error))); }, []);
-  return <>
-    <div className="cms-heading"><div><h1>Activity</h1><p>Recent publication, media and lead changes.</p></div></div>
-    {error && <p role="alert" className="cms-error">{error}</p>}
-    <div className="cms-panel cms-activity">{records.length ? <ol>{records.map((item) => <li key={item.id}>
-      <strong>{item.action} · {item.entity}</strong><span>{item.details?.path}{item.details?.path ? " · " : ""}{item.actor ?? "Former user"}</span>
-      <time dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleString()}</time>
-    </li>)}</ol> : <p>No activity to show.</p>}</div>
-  </>;
-}
-
-function SettingsPanel() {
-  const [settings, setSettings] = useState<SiteSettings>();
-  const [error, setError] = useState("");
-  const [status, setStatus] = useState("");
-  const [busy, setBusy] = useState(false);
-  useEffect(() => { request<SiteSettings>("settings").then(setSettings).catch((error) => setError(errorText(error))); }, []);
-  function change(partial: Partial<SiteSettings>) {
-    if (settings) setSettings({ ...settings, ...partial });
-  }
-  async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setBusy(true);
-    setError("");
-    setStatus("");
-    try {
-      setSettings(await request<SiteSettings>("settings", "PUT", settings));
-      setStatus("Website settings saved.");
-    } catch (error) { setError(errorText(error)); } finally { setBusy(false); }
-  }
-  return <>
-    <div className="cms-heading"><div><h1>Website settings</h1><p>Update the brand tagline, footer description and public contact information.</p></div></div>
-    {error && <p role="alert" className="cms-error">{error}</p>}
-    {status && <p role="status" className="cms-success">{status}</p>}
-    {settings && <form className="cms-panel cms-form" onSubmit={save}>
-      <label>Header tagline<input maxLength={65} value={settings.tagline} onChange={(event) => change({ tagline: event.target.value })} /></label>
-      <label>Footer description<textarea maxLength={250} value={settings.footerDescription} onChange={(event) => change({ footerDescription: event.target.value })} /></label>
-      <label>Public email<input type="email" maxLength={254} value={settings.email} onChange={(event) => change({ email: event.target.value })} /></label>
-      <label>Public phone<input type="tel" maxLength={35} value={settings.phone} onChange={(event) => change({ phone: event.target.value })} /></label>
-      <div><Button type="submit" disabled={busy}>Save settings</Button></div>
-    </form>}
   </>;
 }

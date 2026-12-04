@@ -1,7 +1,7 @@
 import { ArrowRight, CalendarDays, ClipboardCheck, LayoutGrid } from "lucide-react";
 import { contentPages, modules, features, type ContentPage } from "@/lib/saims-content";
 import { marketingAssets } from "@/lib/marketing-assets";
-import { EditorialSections, MarketingPhoto, usePublicContent } from "@/components/public-content";
+import { EditorialSections, PlacedImage, usePublicContent } from "@/components/public-content";
 import {
   PublicLayout,
   PageIntro,
@@ -104,7 +104,7 @@ export function ContentPageView({ page }: { page: ContentPage }) {
       ) && (
         <section className="section section-tint">
           <div className="container platform-layout">
-            <MarketingPhoto {...marketingAssets.service} className="story-photo" />
+            <PlacedImage id="service" initial={marketingAssets.service} className="story-photo" />
             <div>
               <Eyebrow>PLAN FOR YOUR PROPERTY</Eyebrow>
               <h2>Bring your operating requirements to the demo.</h2>

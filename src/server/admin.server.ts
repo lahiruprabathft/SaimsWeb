@@ -1,6 +1,6 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
-import { database, rows, siteOrigin, type SqlConnection } from "./db.server";
+import { database, rows, siteOrigin, transaction, type SqlConnection } from "./db.server";
 
 const scryptAsync = promisify(scrypt);
 const sessionHours = 8;
@@ -18,7 +18,7 @@ export async function passwordHash(password: string, salt = randomBytes(24).toSt
 }
 
 type Person = { id: string; displayName: string; email: string };
-export type AdminUser = Person & { permissions: string[] };
+export type AdminUser = Person & { permissions: string[]; csrfToken: string };
 export async function currentUser(request: Request): Promise<AdminUser | null> {
   const token = request.headers.get("cookie")?.split(/; */).find((part) => part.startsWith(cookieName + "="))?.slice(cookieName.length + 1);
   if (!token || !/^[a-f0-9]{64}$/.test(token)) return null;
@@ -33,6 +33,7 @@ export async function currentUser(request: Request): Promise<AdminUser | null> {
   const user = result[0];
   return user ? {
     id: user.id, displayName: user.displayName, email: user.email,
+    csrfToken: digest("csrf:" + token),
     permissions: [...new Set(result.flatMap((row) => row.permission ? [row.permission] : []))],
   } : null;
 }
@@ -69,17 +70,24 @@ export async function login(request: Request, email: string, password: string) {
   const stored = user?.passwordHash ?? `scrypt:${"0".repeat(48)}:${"0".repeat(128)}`;
   const guess = await passwordHash(password, stored.split(":")[1] || "invalid");
   if (!user || guess.length !== stored.length || !timingSafeEqual(Buffer.from(guess), Buffer.from(stored))) {
+    if (user) await audit(database(), user.id, "login-failed", "account", user.id);
     throw new HttpError(401, "The email or password is incorrect.");
   }
   const token = randomBytes(32).toString("hex");
-  await database().execute("INSERT INTO admin_sessions (admin_id, token_hash, expires_at) VALUES (?,?,DATE_ADD(UTC_TIMESTAMP(), INTERVAL ? HOUR))",
-    [user.id, digest(token), sessionHours]);
+  await transaction(async (db) => {
+    await db.execute("INSERT INTO admin_sessions (admin_id, token_hash, expires_at) VALUES (?,?,DATE_ADD(UTC_TIMESTAMP(), INTERVAL ? HOUR))",
+      [user.id, digest(token), sessionHours]);
+    await audit(db, user.id, "login", "account", user.id);
+  });
   return cookie(token, sessionHours * 3600);
 }
 
-export async function logout(request: Request) {
+export async function logout(request: Request, userId: string) {
   const token = request.headers.get("cookie")?.split(/; */).find((part) => part.startsWith(cookieName + "="))?.slice(cookieName.length + 1);
-  if (token && /^[a-f0-9]{64}$/.test(token)) await database().execute("DELETE FROM admin_sessions WHERE token_hash=?", [digest(token)]);
+  if (token && /^[a-f0-9]{64}$/.test(token)) await transaction(async (db) => {
+    await db.execute("DELETE FROM admin_sessions WHERE token_hash=?", [digest(token)]);
+    await audit(db, userId, "logout", "account", userId);
+  });
   return cookie("", 0);
 }
 

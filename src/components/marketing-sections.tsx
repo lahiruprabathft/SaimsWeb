@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Eyebrow, SiteLink } from "@/components/saims-site";
-import { MarketingPhoto } from "@/components/public-content";
+import { PlacedImage } from "@/components/public-content";
 import { introductionMedia, marketingAssets } from "@/lib/marketing-assets";
 
 const phases = [
@@ -59,7 +59,7 @@ export function ImplementationJourney({ link = true }: { link?: boolean }) {
             )}
           </div>
           <div className="journey-photo">
-            <MarketingPhoto {...marketingAssets.onboarding} />
+            <PlacedImage id="onboarding" initial={marketingAssets.onboarding} className="journey-primary" />
           </div>
         </div>
         <ol className="journey-steps">
@@ -158,7 +158,7 @@ export function AboutStory() {
     <>
       <section className="section about-story">
         <div className="container platform-layout">
-          <MarketingPhoto {...marketingAssets.service} className="story-photo" />
+          <PlacedImage id="story" initial={marketingAssets.service} className="story-photo" />
           <div>
             <Eyebrow>WHY WE BUILT SAIMS</Eyebrow>
             <h2>Keep the whole service in view.</h2>
@@ -204,7 +204,7 @@ export function AboutStory() {
               </SiteLink>
             </Button>
           </div>
-          <MarketingPhoto {...marketingAssets.consultation} className="story-photo" />
+          <PlacedImage id="consultation" initial={marketingAssets.consultation} className="story-photo" />
         </div>
       </section>
     </>
