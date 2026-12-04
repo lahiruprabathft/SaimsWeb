@@ -1,0 +1,70 @@
+# SAIMS Marketing Website
+
+Server-rendered React and TanStack Start, with Nitro for Node.js, a MySQL-backed CMS at `/admin`, and an IIS release package. The marketing database is separate from the ERP and its tenant databases.
+
+## Run it locally
+
+Use Node.js 22.12 or newer. Node.js 24 is the tested runtime. Install Bun to use the supplied dependency lockfile.
+
+```sh
+bun install --frozen-lockfile
+npm run build
+npm start
+```
+
+Open http://localhost:3000. The built-in public content renders without MySQL. To use the CMS, copy `.env.example` to `.env`, fill in your local MySQL connection, import the SQL files, and create an account as described below. Use the exact URL in `PUBLIC_SITE_URL` when testing forms or the CMS. Changes to environment settings take effect after restart. To develop locally use `npm run dev`; check the final SSR behavior with the production build.
+
+## Set up MySQL and the first administrator
+
+Use MySQL 8.0.16+ with InnoDB. Create a dedicated empty database through your hosting panel or MySQL Workbench. Select it and import these files in order.
+
+1. `deployment/mysql/schema.sql`
+2. `deployment/mysql/seed.sql`
+3. `deployment/mysql/cms.sql`
+
+For an earlier installation using the original schema and seed, back up the database and apply `cms.sql` only. The new CMS manages versioned website documents in `cms_documents`. The included public catalog provides the initial website content. Editing legacy seed rows in `pages`, `features`, `modules` or `blog_posts` does not change the website. Leads, administrator roles, settings and audit history use the original tables.
+
+Set `CMS_ACCOUNT_PASSWORD` in your local shell environment with a unique password of at least 14 characters. Use a local, protected prompt or environment file and remove the value after creating the account. The site's runtime environment does not need this variable.
+
+```powershell
+npm.cmd run cms:user -- create admin@example.com "SAIMS Admin" "Super Administrator"
+```
+
+For more staff, use the same command with the `Administrator`, `Content Manager` or `Editor` role. Use `npm run cms:user -- reset admin@example.com` for a password reset or `npm run cms:user -- disable admin@example.com` to revoke access. Both operations invalidate existing sessions. If you run these commands against the hosted database from your PC, use the connection values and access controls supplied by your host. Use a runtime MySQL account with the data permissions required by the app and a separate account for schema imports where your plan allows it.
+
+## Using the CMS
+
+- **Content** edits the existing page headings, intros, content sections, SEO titles, descriptions and cover images. Save a private draft or publish the current content. Content pages use editable body sections. The homepage, product and feature pages retain their site components, navigation and calls to action from source.
+- **New article** accepts a URL such as `/blog/a-restaurant-pos-guide` or `/updates/new-pos-feature`. Published entries are added to the listings and sitemap automatically. An unpublished article returns a 404. Admin-only activity is excluded from the sitemap.
+- **Media** accepts JPEG, PNG or WebP up to 1 MB and 3,200 pixels on either axis. Add descriptive alt text and then select the image as a cover. Uploaded images are public and stored in MySQL. The seven generated photos are illustrative. Replace a cover with your own photography or a genuine product screenshot when available.
+- **Leads** shows stored contact messages and demo requests. Open an item to change its status, add private notes or retry an SMTP notification. A successful browser confirmation means the submission was committed to MySQL.
+- **Settings** controls the public tagline, footer description, email address and phone number. The contact links appear once the values are set.
+- **Activity** shows recent publication, media, lead and website-setting changes. Staff access is scoped by role. Editors can save drafts, and publishing requires the relevant permission.
+
+## SmarterASP.NET IIS deployment
+
+The final download includes a separate `IIS-Release` folder with the compiled app. Upload its **contents** to the website root. Keep `.output`, `App_Data`, `iis-start.cjs` and `web.config` together. The release bundle has its runtime libraries and does not require a package install on IIS.
+
+1. In the hosting control panel set up the website and SSL, and enable Node.js for the site. Use a Windows x64 Node runtime compatible with the build. If the default runtime is older, follow the host's [custom Node.js runtime instructions](https://www.smarterasp.net/support/kb/a2205/how-to-custom-nodejs-version-with-our-server.aspx).
+2. Create `App_Data/site.env` from `App_Data/site.env.example` on the host. Set the website's exact HTTPS origin and MySQL values. Keep the environment file and credentials on the host. Verify that a request to `/App_Data/site.env` is denied. The launcher takes its port from IIS.
+3. Import the MySQL scripts and create an administrator. Verify the homepage, one interior page, the image responses and `/admin` over HTTPS. Confirm the published version changes when you publish an edit, and verify the sitemap and canonical URLs use the live domain.
+4. Publish your approved Privacy Policy and Terms in the CMS. Leave them excluded from search until ready. Turn on `LEADS_ENABLED=true` only once the privacy copy and contact details are ready. Configure SMTP if you want email notifications. If SMTP fails, the app retains the saved submission and the pending notification remains available for retry.
+5. Set `SEARCH_INDEXING=true` when you want the production site indexed. Staging defaults to blocked crawling and each page is configured for noindex. Submit the live sitemap in Google Search Console and measure field performance once the site receives traffic.
+
+The package targets [SmarterASP.NET's Node IIS configuration](https://www.smarterasp.net/support/kb/a1970/quick-start-node_js.aspx). Production hosting, real SMTP relay, domain DNS and field Core Web Vitals must be verified against the live account.
+
+## Verify a build
+
+```sh
+npm run typecheck
+npm test
+npm run build
+npx playwright install chromium
+node scripts/check-site.mjs
+```
+
+`CHECK_BASE` points to the running site and `CHECK_ORIGIN` to the origin expected in canonical links. The audit checks every sitemap page plus the two policy pages. The browser run measures a cold cache at three widths for sample pages. The mobile sample uses 150 ms latency, approximately 1.6 Mbps download and 4× CPU slowdown. Set `CHECK_BROWSER=false` to run only HTTP checks, or use `CHROMIUM_PATH` to specify a local binary.
+
+`scripts/check-cms.mjs` requires a disposable MySQL database with a name starting in `saims_test`, forms enabled, and throwaway administrator and Editor accounts. It leaves test records in that database. Set `CHECK_ADMIN_EMAIL`, `CHECK_EDITOR_EMAIL`, and `CHECK_ADMIN_PASSWORD` (the same test-only password for both accounts). Use a local SMTP test sink and set `CHECK_SMTP=true` to include delivery verification.
+
+For database housekeeping, periodically remove expired rows from `cms_rate_limits` and `admin_sessions`, back up the website database including uploaded media, and manage the retention of submitted leads according to your published policy. SMTP relay credentials remain server-side.
