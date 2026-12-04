@@ -1,5 +1,7 @@
 import { createPool, type Pool, type PoolConnection, type RowDataPacket } from "mysql2/promise";
 
+import { mysqlTransport } from "./mysql-transport.mjs";
+
 let pool: Pool | undefined;
 export const databaseConfigured = () => Boolean(process.env["MYSQL_HOST"] && process.env["MYSQL_DATABASE"] && process.env["MYSQL_USER"]);
 export const siteOrigin = () => {
@@ -12,7 +14,7 @@ export const siteOrigin = () => {
 };
 export const isIndexable = () => Boolean(process.env["PUBLIC_SITE_URL"]?.startsWith("https://") && process.env["SEARCH_INDEXING"] === "true");
 export function database() {
-  const { MYSQL_HOST, MYSQL_DATABASE, MYSQL_USER, MYSQL_PASSWORD, MYSQL_TLS, MYSQL_PORT } = process.env;
+  const { MYSQL_HOST, MYSQL_DATABASE, MYSQL_USER, MYSQL_PASSWORD, MYSQL_PORT } = process.env;
   if (!MYSQL_HOST || !MYSQL_DATABASE || !MYSQL_USER) throw new Error("The MySQL connection is not configured.");
   return pool ??= createPool({
     host: MYSQL_HOST,
@@ -20,7 +22,7 @@ export function database() {
     database: MYSQL_DATABASE,
     user: MYSQL_USER,
     password: MYSQL_PASSWORD ?? "",
-    ...(MYSQL_TLS === "true" ? { ssl: { rejectUnauthorized: true } } : {}),
+    ...mysqlTransport(process.env),
     charset: "utf8mb4",
     timezone: "Z",
     connectionLimit: 6,

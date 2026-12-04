@@ -14,6 +14,25 @@ npm start
 
 Open http://localhost:3000. The built-in public content renders without MySQL. To use the CMS, copy `.env.example` to `.env`, fill in your local MySQL connection, import the SQL files, and create an account as described below. Use the exact URL in `PUBLIC_SITE_URL` when testing forms or the CMS. Changes to environment settings take effect after restart. To develop locally use `npm run dev`; check the final SSR behavior with the production build.
 
+## Local MySQL authentication
+
+If MySQL asks for an RSA public key during `caching_sha2_password` authentication, use the trusted public key from your **local** MySQL installation. In MySQL Workbench, run:
+
+```sql
+SELECT @@datadir AS data_directory,
+       @@global.caching_sha2_password_public_key_path AS rsa_public_key_file;
+```
+
+If the result is `public_key.pem`, locate that file in the returned data directory. If Windows restricts access to the directory, copy **only** the public key to a file outside the project, in a folder you control. Add the actual path to your local `.env`. Use forward slashes on Windows.
+
+```dotenv
+MYSQL_HOST=127.0.0.1
+MYSQL_TLS=false
+MYSQL_SERVER_PUBLIC_KEY_FILE="C:/path/to/mysql/public_key.pem"
+```
+
+Restart `npm start` after changing the settings. The same connection settings apply to the website and the account setup command. The public key authenticates the password exchange for the loopback connection. Use verified TLS for hosted MySQL.
+
 ## Set up MySQL and the first administrator
 
 Use MySQL 8.0.16+ with InnoDB. Create a dedicated empty database through your hosting panel or MySQL Workbench. Select it and import these files in order.
