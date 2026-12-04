@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const mediaPath = /^\/(?:images\/[a-z0-9-]+\.webp|media\/[a-f0-9]{64}\.(?:jpg|png|webp))$/;
+export const mediaPath = /^\/(?:(?:images|marketing-assets)\/[a-z0-9-]+\.webp|media\/[a-f0-9]{64}\.(?:jpg|png|webp))$/;
 const text = (max: number) => z.string().trim().min(1).max(max);
 export const sectionSchema = z.object({
   heading: text(120),

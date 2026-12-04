@@ -7,7 +7,12 @@ const retrievePage = createServerFn({ method: "GET" })
   .inputValidator(z.string().startsWith("/").max(190))
   .handler(async ({ data }) => {
     const { getPublicPage } = await import("../server/public.server");
-    return getPublicPage(data);
+    try {
+      return await getPublicPage(data);
+    } catch (error) {
+      console.error("Could not load SAIMS website data", error);
+      throw new Error("Website data is temporarily unavailable.");
+    }
   });
 
 export async function loadPublicPage(path: string) {

@@ -1,13 +1,14 @@
 import { randomBytes, scrypt } from "node:crypto";
 import { promisify } from "node:util";
 import { createConnection } from "mysql2/promise";
+import { mysqlTransport } from "../src/server/mysql-transport.mjs";
 
 const [action, email, displayName, roleName = "Super Administrator"] = process.argv.slice(2);
 if (!["create", "reset", "disable"].includes(action) || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email ?? "") || email.length > 254 ||
     (action === "create" && (!displayName || displayName.length > 150))) {
   throw new Error('Usage: npm run cms:user -- create email "Name" "Role", or reset email, or disable email');
 }
-const { MYSQL_HOST, MYSQL_PORT, MYSQL_DATABASE, MYSQL_USER, MYSQL_PASSWORD, MYSQL_TLS, CMS_ACCOUNT_PASSWORD } = process.env;
+const { MYSQL_HOST, MYSQL_PORT, MYSQL_DATABASE, MYSQL_USER, MYSQL_PASSWORD, CMS_ACCOUNT_PASSWORD } = process.env;
 if (!MYSQL_HOST || !MYSQL_DATABASE || !MYSQL_USER) throw new Error("Set the MySQL connection in your local environment.");
 if (action !== "disable" && (!CMS_ACCOUNT_PASSWORD || CMS_ACCOUNT_PASSWORD.length < 14 || CMS_ACCOUNT_PASSWORD.length > 256)) {
   throw new Error("Set CMS_ACCOUNT_PASSWORD in your local environment (14–256 characters).");
@@ -15,7 +16,7 @@ if (action !== "disable" && (!CMS_ACCOUNT_PASSWORD || CMS_ACCOUNT_PASSWORD.lengt
 
 const db = await createConnection({
   host: MYSQL_HOST, port: Number(MYSQL_PORT || 3306), database: MYSQL_DATABASE, user: MYSQL_USER, password: MYSQL_PASSWORD,
-  ...(MYSQL_TLS === "true" ? { ssl: { rejectUnauthorized: true } } : {}),
+  ...mysqlTransport(process.env),
 });
 try {
   await db.beginTransaction();

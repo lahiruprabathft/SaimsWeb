@@ -14,6 +14,37 @@ npm start
 
 Open http://localhost:3000. The built-in public content renders without MySQL. To use the CMS, copy `.env.example` to `.env`, fill in your local MySQL connection, import the SQL files, and create an account as described below. Use the exact URL in `PUBLIC_SITE_URL` when testing forms or the CMS. Changes to environment settings take effect after restart. To develop locally use `npm run dev`; check the final SSR behavior with the production build.
 
+## Local MySQL authentication
+
+If MySQL asks for an RSA public key during `caching_sha2_password` authentication, use the trusted public key from your **local** MySQL installation. In MySQL Workbench, run:
+
+```sql
+SELECT @@datadir AS data_directory,
+       @@global.caching_sha2_password_public_key_path AS rsa_public_key_file;
+```
+
+If the result is `public_key.pem`, locate that file in the returned data directory. If Windows restricts access to the directory, copy **only** the public key to a file outside the project, in a folder you control. Add the actual path to your local `.env`. Use forward slashes on Windows.
+
+```dotenv
+MYSQL_HOST=127.0.0.1
+MYSQL_TLS=false
+MYSQL_SERVER_PUBLIC_KEY_FILE="C:/path/to/mysql/public_key.pem"
+```
+
+Restart `npm start` after changing the settings. The same connection settings apply to the website and the account setup command. The public key authenticates the password exchange for the loopback connection. Use verified TLS for hosted MySQL.
+
+## Hosted MySQL certificate trust
+
+Use the database hostname supplied by your hosting provider and set `MYSQL_TLS=true`. If Node reports a self-signed certificate in the chain, request the provider's MySQL TLS CA certificate or PEM bundle and the hostname covered by the server certificate. Save the bundle on the machine running SAIMS and set `MYSQL_TLS_CA_FILE` to its absolute path.
+
+```dotenv
+MYSQL_HOST=mysql.example.com
+MYSQL_TLS=true
+MYSQL_TLS_CA_FILE="C:/path/to/provider-mysql-ca.pem"
+```
+
+Set this in `Source/.env` when testing from your PC, or in `App_Data/site.env` on IIS. Update the path for each machine. The website and CMS account setup both verify the certificate chain and hostname. Before using the CMS against a hosted database, confirm that it has the SAIMS schema and seed.
+
 ## Set up MySQL and the first administrator
 
 Use MySQL 8.0.16+ with InnoDB. Create a dedicated empty database through your hosting panel or MySQL Workbench. Select it and import these files in order.
@@ -68,3 +99,20 @@ node scripts/check-site.mjs
 `scripts/check-cms.mjs` requires a disposable MySQL database with a name starting in `saims_test`, forms enabled, and throwaway administrator and Editor accounts. It leaves test records in that database. Set `CHECK_ADMIN_EMAIL`, `CHECK_EDITOR_EMAIL`, and `CHECK_ADMIN_PASSWORD` (the same test-only password for both accounts). Use a local SMTP test sink and set `CHECK_SMTP=true` to include delivery verification.
 
 For database housekeeping, periodically remove expired rows from `cms_rate_limits` and `admin_sessions`, back up the website database including uploaded media, and manage the retention of submitted leads according to your published policy. SMTP relay credentials remain server-side.
+
+## Replace the marketing assets
+
+The editable images and introduction video are in `public/marketing-assets`. Replace a file using the same filename and format, then rebuild. These are the main replacement points.
+
+| Asset | File | Suggested dimensions |
+| --- | --- | --- |
+| POS product screenshot | `pos-interface-demo.webp` | 768 × 512 |
+| Feature cards | `feature-*.webp` | 448 × 320 |
+| Module cards | `module-*.webp` | 448 × 320 |
+| About photography | `about-*.webp` | 768 × 512 |
+| Implementation photo | `implementation-training.webp` | 448 × 320 |
+| Intro video, poster and captions | `saims-introduction-demo.mp4`, `saims-video-poster.webp`, `saims-introduction-demo.vtt` | 16:9 |
+
+Keep photos compressed as WebP. If the new POS image is a real screenshot, update the description and caption in `src/lib/marketing-assets.ts` and `src/components/saims-site.tsx`. When changing the video, update its transcript in `src/lib/marketing-assets.ts` and replace the WebVTT captions. The player requests the MP4 only after the visitor presses play.
+
+Published CMS cover selections still apply to their pages. To choose one of the new images for a previously published page, select it under **Cover image** and publish the change.
