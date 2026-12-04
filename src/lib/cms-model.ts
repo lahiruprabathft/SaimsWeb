@@ -2,9 +2,19 @@ import { z } from "zod";
 
 export const mediaPath = /^\/(?:(?:images|marketing-assets)\/[a-z0-9-]+\.webp|media\/[a-f0-9]{64}\.(?:jpg|png|webp))$/;
 const text = (max: number) => z.string().trim().min(1).max(max);
+export const studioImageSchema = z.object({
+  image: z.string().regex(mediaPath),
+  alt: text(200),
+  width: z.number().int().min(1).max(5000).optional(),
+  height: z.number().int().min(1).max(5000).optional(),
+  responsive: z.boolean().optional(),
+});
+export type StudioImage = z.infer<typeof studioImageSchema>;
+
 export const sectionSchema = z.object({
   heading: text(120),
   body: text(4000),
+  images: z.array(studioImageSchema).max(5).optional(),
 });
 export const documentSchema = z.object({
   title: text(70),
@@ -13,6 +23,9 @@ export const documentSchema = z.object({
   intro: text(600),
   image: z.string().regex(mediaPath).optional(),
   alt: z.string().trim().max(200).optional(),
+  cover: studioImageSchema.optional(),
+  socialImage: studioImageSchema.optional(),
+  placements: z.record(z.string().regex(/^[a-z][a-z-]{0,30}$/), z.array(studioImageSchema).max(5)).optional(),
   sections: z.array(sectionSchema).max(24),
   noindex: z.boolean().optional(),
 }).superRefine((value, ctx) => {
@@ -25,6 +38,7 @@ export type PublicPageData = {
   path: string;
   document: PublicDocument;
   entries?: PublicDocument[];
+  cardImages?: Record<string, StudioImage>;
   noindex: boolean;
   leadsEnabled: boolean;
   settings: SiteSettings;
@@ -34,6 +48,7 @@ export type ManagedDocument = {
   revision: number;
   draft: DocumentContent;
   published: DocumentContent | null;
+  inReview?: boolean;
 };
 export const contactSchema = z.object({
   id: z.uuid(),

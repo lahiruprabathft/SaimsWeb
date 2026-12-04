@@ -1,4 +1,4 @@
-import { isArticle, normalizePath, type DocumentContent, type PublicDocument, type PublicPageData } from "../lib/cms-model";
+import { isArticle, normalizePath, type DocumentContent, type PublicDocument, type PublicPageData, type StudioImage } from "../lib/cms-model";
 import { getSiteSettings } from "./settings.server";
 import { publicCatalog } from "../lib/public-catalog";
 import { database, databaseConfigured, isIndexable, rows, siteOrigin } from "./db.server";
@@ -58,8 +58,17 @@ export async function getPublicPage(path: string): Promise<PublicPageData | null
       .sort((a, b) => (b.publishedAt ?? "").localeCompare(a.publishedAt ?? ""));
     if (path === "/") entries = entries.slice(0, 3);
   }
+  const cardImages: Record<string, StudioImage> = {};
+  if (path === "/" || path === "/modules" || path.startsWith("/features/") || path.startsWith("/modules/") || path === "/products/pos") {
+    for (const [key, record] of records) {
+      if (!/^\/(features|modules|solutions)\//.test(key)) continue;
+      const content = record.published;
+      if (content?.cover) cardImages[key] = content.cover;
+      else if (content?.image && content.alt) cardImages[key] = { image: content.image, alt: content.alt };
+    }
+  }
   return {
-    path, document, ...(entries ? { entries } : {}),
+    path, document, ...(Object.keys(cardImages).length ? { cardImages } : {}), ...(entries ? { entries } : {}),
     origin: siteOrigin(),
     noindex: !isIndexable() || Boolean(document.noindex),
     settings,

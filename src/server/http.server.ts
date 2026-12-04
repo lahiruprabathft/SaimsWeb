@@ -1,10 +1,14 @@
 import { z, ZodError } from "zod";
 import { currentUser, HttpError, login, logout, requirePermission } from "./admin.server";
-import { listDocuments, listMedia, saveDocument, serveMedia, uploadMedia } from "./content-admin.server";
-import { database, databaseConfigured, isIndexable, rows, siteOrigin } from "./db.server";
-import { deliverNotification, listLeads, submitLead, updateLead } from "./leads.server";
+import { documentHistory, listDocuments, saveDocument } from "./content-admin.server";
+import { databaseConfigured, isIndexable, siteOrigin } from "./db.server";
+import { deliverNotification, leadDetail, listLeads, submitLead, updateLead } from "./leads.server";
 import { getSiteSettings, saveSiteSettings } from "./settings.server";
 import { allPublicDocuments } from "./public.server";
+import { listMedia, serveMedia, uploadMedia } from "./studio-media.server";
+import { studioActivity, studioOverview, studioSeo, studioTeam, revokeTeamSessions } from "./studio-insights.server";
+import { leadReplies, sendLeadReply } from "./studio-replies.server";
+import { timingSafeEqual } from "node:crypto";
 
 const privateHeaders = {
   "Cache-Control": "no-store",
@@ -79,10 +83,32 @@ export async function interceptRequest(request: Request): Promise<Response | und
     }
     const user = await currentUser(request);
     if (!user) throw new HttpError(401, "Sign in to continue.");
+    if (!["GET", "HEAD"].includes(method)) {
+      const csrf = request.headers.get("X-CSRF-Token") ?? "";
+      if (!/^[0-9a-f]{64}$/.test(csrf) || !timingSafeEqual(Buffer.from(csrf), Buffer.from(user.csrfToken))) {
+        throw new HttpError(403, "Your security token expired. Reload the CMS and try again.");
+      }
+    }
+    if (path === "/api/cms/overview" && method === "GET") return json(await studioOverview(user));
+    if (path === "/api/cms/seo" && method === "GET") return json(await studioSeo(user));
+    if (path === "/api/cms/team") {
+      if (method === "GET") return json(await studioTeam(user));
+      if (method === "POST") return json(await revokeTeamSessions(user, await readJson(request)));
+    }
+    if (path === "/api/cms/documents/history" && method === "GET") {
+      return json(await documentHistory(user, z.string().startsWith("/").max(190).parse(url.searchParams.get("path"))));
+    }
+    if (path === "/api/cms/leads/detail" && method === "GET") {
+      return json(await leadDetail(user, url.searchParams.get("kind"), url.searchParams.get("id")));
+    }
+    if (path === "/api/cms/leads/replies") {
+      if (method === "GET") return json(await leadReplies(user, url.searchParams.get("kind"), url.searchParams.get("id")));
+      if (method === "POST") return json(await sendLeadReply(user, await readJson(request)));
+    }
     if (path === "/api/cms/session" && method === "GET") return json(user);
     if (path === "/api/cms/logout" && method === "POST") {
       await readJson(request);
-      return json({ signedOut: true }, 200, { "Set-Cookie": await logout(request) });
+      return json({ signedOut: true }, 200, { "Set-Cookie": await logout(request, user.id) });
     }
     if (path === "/api/cms/documents") {
       if (method === "GET") return json(await listDocuments(user));
@@ -90,7 +116,7 @@ export async function interceptRequest(request: Request): Promise<Response | und
     }
     if (path === "/api/cms/media") {
       if (method === "GET") return json(await listMedia(user));
-      if (method === "POST") return json(await uploadMedia(user, await readJson(request, 1_450_000)), 201);
+      if (method === "POST") return json(await uploadMedia(user, await readJson(request, 8_400_000)), 201);
     }
     if (path === "/api/cms/leads") {
       if (method === "GET") {
@@ -111,12 +137,11 @@ export async function interceptRequest(request: Request): Promise<Response | und
       if (method === "PUT") return json(await saveSiteSettings(user, await readJson(request)));
     }
     if (path === "/api/cms/audit" && method === "GET") {
-      requirePermission(user, "audit.read");
-      return json(await rows(database(), `
-        SELECT l.id,l.action,l.entity_type AS entity,l.details,l.created_at AS createdAt,a.display_name AS actor
-        FROM audit_logs l LEFT JOIN admin_profiles a ON a.id=l.actor_id
-        ORDER BY l.created_at DESC,l.id DESC LIMIT 50
-      `));
+      const values = z.object({
+        action: z.string().max(50), path: z.string().max(190), actor: z.string().max(150), offset: z.coerce.number().int().min(0).max(10000),
+      }).parse({ action: url.searchParams.get("action") ?? "", path: url.searchParams.get("path") ?? "",
+        actor: url.searchParams.get("actor") ?? "", offset: url.searchParams.get("offset") ?? 0 });
+      return json(await studioActivity(user, values));
     }
     throw new HttpError(404, "Endpoint not found.");
   } catch (error) {
@@ -134,6 +159,7 @@ export function protectPage(response: Response, request: Request) {
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   headers.set("X-Frame-Options", "DENY");
+  if (siteOrigin().startsWith("https://")) headers.set("Strict-Transport-Security", "max-age=31536000");
   if (path === "/admin" || path.startsWith("/admin/") || response.status >= 400 || !isIndexable()) {
     headers.set("X-Robots-Tag", "noindex, nofollow");
   }

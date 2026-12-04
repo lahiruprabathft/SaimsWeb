@@ -32,8 +32,9 @@ export function HomePage() {
       <section className="hero">
         <MarketingPhoto
           className="hero-photo"
-          image={document?.image ?? photography.hero.image}
-          alt={document?.alt ?? photography.hero.alt}
+          image={document?.cover?.image ?? document?.image ?? photography.hero.image}
+          alt={document?.cover?.alt ?? document?.alt ?? photography.hero.alt}
+          width={document?.cover?.width} height={document?.cover?.height} responsive={document?.cover?.responsive}
           priority
           sizes="100vw"
         />

@@ -27,50 +27,46 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { modules, features } from "@/lib/saims-content";
-import { EditorialSections, MarketingPhoto, usePublicContent } from "@/components/public-content";
+import { ContentGallery, EditorialSections, MarketingPhoto, usePlacement, usePublicContent } from "@/components/public-content";
 import { initialSiteSettings } from "@/lib/cms-model";
+import { featurePhotos, modulePhotos } from "@/lib/editorial-placements";
 import { marketingAssets } from "@/lib/marketing-assets";
 import { photography } from "@/lib/public-photography";
 const featureMedia = {
-  "table-management": { Icon: LayoutGrid, photo: marketingAssets.tables },
-  "table-reservations": { Icon: CalendarDays, photo: marketingAssets.reservations },
-  "order-management": { Icon: ShoppingBag, photo: marketingAssets.orders },
-  "billing-settlement": { Icon: Receipt, photo: marketingAssets.billing },
-  "sales-reporting": { Icon: BarChart3, photo: marketingAssets.reporting },
-  "discounts-taxes": { Icon: Tags, photo: marketingAssets.discounts },
-  "user-access-control": { Icon: ShieldCheck, photo: marketingAssets.permissions },
-  "guest-handling": { Icon: UserRound, photo: marketingAssets.guests },
-  "menu-stock-master": { Icon: Boxes, photo: marketingAssets.stockMaster },
-  "kitchen-order-tickets": { Icon: ChefHat, photo: marketingAssets.kitchen },
+  "table-management": { Icon: LayoutGrid },
+  "table-reservations": { Icon: CalendarDays },
+  "order-management": { Icon: ShoppingBag },
+  "billing-settlement": { Icon: Receipt },
+  "sales-reporting": { Icon: BarChart3 },
+  "discounts-taxes": { Icon: Tags },
+  "user-access-control": { Icon: ShieldCheck },
+  "guest-handling": { Icon: UserRound },
+  "menu-stock-master": { Icon: Boxes },
+  "kitchen-order-tickets": { Icon: ChefHat },
 };
 const moduleMedia = {
   pos: {
     Icon: Utensils,
-    photo: marketingAssets.pos,
     label: "Point of Sale",
     copy: "Tables, reservations, orders, billing and reporting for hospitality teams.",
   },
   pms: {
     Icon: Building2,
-    photo: marketingAssets.pms,
     label: "Property Management",
     copy: "A planned module for hotel operations and guest stays.",
   },
   inventory: {
     Icon: Package,
-    photo: marketingAssets.inventory,
     label: "Inventory",
     copy: "A planned module for inventory workflows and stock visibility.",
   },
   payroll: {
     Icon: Users,
-    photo: marketingAssets.payroll,
     label: "Payroll",
     copy: "A planned module for payroll administration.",
   },
   finance: {
     Icon: Wallet,
-    photo: marketingAssets.finance,
     label: "Finance",
     copy: "A planned module for finance and accounting workflows.",
   },
@@ -350,6 +346,9 @@ export function PublicLayout({
       <main id="main-content">
         {children}
         {renderSections && page && <EditorialSections sections={page.document.sections} />}
+        {Boolean(page?.document.placements?.["page-gallery"]?.length) && <div className="container cms-page-gallery">
+          <ContentGallery images={page?.document.placements?.["page-gallery"]} />
+        </div>}
       </main>
       <Footer />
     </>
@@ -432,11 +431,12 @@ export function PageIntro({
             </div>
           )}
         </div>
-        {content?.image && (
+        {(content?.cover?.image || content?.image) && (
           <div className="interior-photo">
             <MarketingPhoto
-              image={content.image}
-              alt={content.alt ?? ""}
+              image={content.cover?.image || content.image || ""}
+              width={content.cover?.width} height={content.cover?.height} responsive={content.cover?.responsive}
+              alt={content.cover?.alt ?? content.alt ?? ""}
               priority
               sizes="(max-width: 760px) 92vw, 450px"
             />
@@ -447,26 +447,31 @@ export function PageIntro({
   );
 }
 export function PosPreview() {
+  const { primary, extra } = usePlacement("pos", marketingAssets.posPreview);
   return (
     <figure className="pos-showcase">
       <div className="pos-showcase-bar">
         <span>SAIMS POS</span>
-        <span>Illustrative preview</span>
+        <span>{primary.image === marketingAssets.posPreview.image ? "Illustrative preview" : "POS preview"}</span>
       </div>
-      <MarketingPhoto {...marketingAssets.posPreview} sizes="(max-width: 800px) 95vw, 680px" />
-      <figcaption>Concept image for the dine-in checkout workflow.</figcaption>
+      <MarketingPhoto {...primary} sizes="(max-width: 800px) 95vw, 680px" />
+      <figcaption>{primary.image === marketingAssets.posPreview.image ? "Concept image for the dine-in checkout workflow." : primary.alt}</figcaption>
+      <ContentGallery images={extra} />
     </figure>
   );
 }
 
 export function FeaturesGrid({ limit, exclude }: { limit?: number; exclude?: string }) {
+  const data = usePublicContent();
+  const cards = data?.cardImages;
   return (
     <div className="feature-grid feature-gallery">
       {features
         .filter((item) => item.slug !== exclude)
         .slice(0, limit ?? features.length)
         .map((item) => {
-          const { Icon, photo } = featureMedia[item.slug];
+          const { Icon } = featureMedia[item.slug];
+          const placement = data?.document.placements?.["feature-" + item.slug];
           return (
             <SiteLink
               to={`/features/${item.slug}`}
@@ -474,7 +479,7 @@ export function FeaturesGrid({ limit, exclude }: { limit?: number; exclude?: str
               key={item.slug}
             >
               <div className="photo-card-image">
-                <MarketingPhoto {...photo} alt="" />
+                <MarketingPhoto {...(placement?.[0] ?? cards?.[`/features/${item.slug}`] ?? featurePhotos[item.slug])} alt="" />
               </div>
               <div className="photo-card-body">
                 <div className="icon-box">
@@ -485,6 +490,7 @@ export function FeaturesGrid({ limit, exclude }: { limit?: number; exclude?: str
                   <ArrowRight aria-hidden />
                 </h3>
                 <p>{item.description}</p>
+                <ContentGallery images={placement?.slice(1)} />
               </div>
             </SiteLink>
           );
@@ -493,10 +499,13 @@ export function FeaturesGrid({ limit, exclude }: { limit?: number; exclude?: str
   );
 }
 export function ModulesGrid() {
+  const data = usePublicContent();
+  const cards = data?.cardImages;
   return (
     <div className="module-grid module-gallery">
       {modules.map((item) => {
-        const { Icon, photo, label, copy } = moduleMedia[item.slug];
+        const { Icon, label, copy } = moduleMedia[item.slug];
+        const placement = data?.document.placements?.["module-" + item.slug];
         const available = item.status === "Available";
         return (
           <SiteLink
@@ -505,7 +514,7 @@ export function ModulesGrid() {
             key={item.slug}
           >
             <div className="photo-card-image">
-              <MarketingPhoto {...photo} alt="" />
+              <MarketingPhoto {...(placement?.[0] ?? cards?.[`/modules/${item.slug}`] ?? modulePhotos[item.slug])} alt="" />
             </div>
             <div className="photo-card-body">
               <div className="module-card-meta">
@@ -514,6 +523,7 @@ export function ModulesGrid() {
               </div>
               <h3>{label}</h3>
               <p>{copy}</p>
+              <ContentGallery images={placement?.slice(1)} />
               <span className="text-link">
                 {available ? "Explore POS" : "View roadmap"} <ArrowRight aria-hidden />
               </span>
@@ -525,6 +535,9 @@ export function ModulesGrid() {
   );
 }
 export function Industries() {
+  const data = usePublicContent();
+  const slots = data?.document.placements;
+  const ids = { restaurants: "restaurant", cafes: "cafe", hospitality: "hotel" } as const;
   const industries = [
     {
       name: "Restaurants",
@@ -544,19 +557,20 @@ export function Industries() {
       text: "Connect dining and food-service workflows at hotels and resorts.",
       photo: photography.hotel,
     },
-  ];
+  ] as const;
   return (
     <div className="industries">
       {industries.map((item) => (
         <SiteLink className="industry" key={item.slug} to={`/solutions/${item.slug}`}>
           <div className="industry-visual">
-            <MarketingPhoto {...item.photo} sizes="(max-width: 600px) 92vw, 350px" />
+            <MarketingPhoto {...(slots?.[ids[item.slug]]?.[0] ?? data?.cardImages?.[`/solutions/${item.slug}`] ?? item.photo)} sizes="(max-width: 600px) 92vw, 350px" />
           </div>
           <h3>
             {item.name}
             <ArrowRight aria-hidden size={20} />
           </h3>
           <p>{item.text}</p>
+          <ContentGallery images={slots?.[ids[item.slug]]?.slice(1)} />
         </SiteLink>
       ))}
     </div>

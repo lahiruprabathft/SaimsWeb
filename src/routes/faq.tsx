@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { PublicContentProvider, usePublicContent } from "@/components/public-content";
+import { ContentGallery, PublicContentProvider, usePublicContent } from "@/components/public-content";
 import { PublicLayout, PageIntro } from "@/components/saims-site";
 import { loadPublicPage, publicHead } from "@/lib/public-loader";
 
@@ -20,6 +20,7 @@ function FaqPage() {
         {document.sections.map((section, index) => <details key={index}>
           <summary>{section.heading}</summary>
           <p>{section.body}</p>
+          <ContentGallery images={section.images} />
         </details>)}
       </div>
     </section>

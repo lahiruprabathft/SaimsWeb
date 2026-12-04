@@ -80,6 +80,22 @@ export async function listLeads(user: AdminUser, kind: "contact" | "demo", offse
   `, [kind, offset]);
 }
 
+export async function leadDetail(user: AdminUser, rawKind: unknown, rawId: unknown) {
+  requirePermission(user, "leads.manage");
+  const kind = z.enum(["contact", "demo"]).parse(rawKind);
+  const id = z.uuid().parse(rawId);
+  const table = kind === "demo" ? "demo_requests" : "contact_messages";
+  const columns = kind === "demo"
+    ? "l.business_name AS subject,l.contact_name AS name,l.phone,l.business_type AS businessType,l.outlets,l.current_system AS currentSystem,l.interests"
+    : "l.subject,l.name";
+  const [lead] = await rows(database(), `
+    SELECT l.id,l.email,l.message,l.status,l.internal_notes AS notes,l.created_at AS createdAt,n.state AS notification,${columns}
+    FROM ${table} l LEFT JOIN cms_notifications n ON n.lead_id=l.id AND n.kind=? WHERE l.id=?
+  `, [kind,id]);
+  if (!lead) throw new HttpError(404, "Lead not found.");
+  return lead;
+}
+
 export async function updateLead(user: AdminUser, input: unknown) {
   requirePermission(user, "leads.manage");
   const { id, kind, status, notes } = z.object({

@@ -27,7 +27,8 @@ export function publicHead({ loaderData }: { loaderData?: PublicPageData | undef
   const { origin, path, document, noindex } = loaderData;
   const canonical = origin + path;
   const article = /^\/(blog|updates)\//.test(path);
-  const image = origin + (!document.image || document.image === "/images/restaurant-hero.webp" ? "/images/social-saims.jpg" : document.image);
+  const cover = document.cover?.image ?? document.image;
+  const image = origin + (document.socialImage?.image ?? (!cover || cover === "/images/restaurant-hero.webp" ? "/images/social-saims.jpg" : cover));
   const structured: object[] = [
     { "@type": "Organization", "@id": origin + "/#organization", name: "SAIMS", url: origin, logo: origin + "/favicon.png" },
   ];
@@ -56,7 +57,7 @@ export function publicHead({ loaderData }: { loaderData?: PublicPageData | undef
       { property: "og:site_name", content: "SAIMS" }, { property: "og:locale", content: "en_LK" },
       { property: "og:title", content: document.title }, { property: "og:description", content: document.description },
       { property: "og:url", content: canonical }, { property: "og:image", content: image },
-      { property: "og:image:alt", content: document.alt ?? "SAIMS hospitality software" },
+      { property: "og:image:alt", content: document.socialImage?.alt ?? document.cover?.alt ?? document.alt ?? "SAIMS hospitality software" },
       { name: "twitter:card", content: "summary_large_image" }, { name: "twitter:title", content: document.title },
       { name: "twitter:description", content: document.description }, { name: "twitter:image", content: image },
     ],
