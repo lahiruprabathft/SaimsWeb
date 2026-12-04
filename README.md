@@ -68,3 +68,20 @@ node scripts/check-site.mjs
 `scripts/check-cms.mjs` requires a disposable MySQL database with a name starting in `saims_test`, forms enabled, and throwaway administrator and Editor accounts. It leaves test records in that database. Set `CHECK_ADMIN_EMAIL`, `CHECK_EDITOR_EMAIL`, and `CHECK_ADMIN_PASSWORD` (the same test-only password for both accounts). Use a local SMTP test sink and set `CHECK_SMTP=true` to include delivery verification.
 
 For database housekeeping, periodically remove expired rows from `cms_rate_limits` and `admin_sessions`, back up the website database including uploaded media, and manage the retention of submitted leads according to your published policy. SMTP relay credentials remain server-side.
+
+## Replace the marketing assets
+
+The editable images and introduction video are in `public/marketing-assets`. Replace a file using the same filename and format, then rebuild. These are the main replacement points.
+
+| Asset | File | Suggested dimensions |
+| --- | --- | --- |
+| POS product screenshot | `pos-interface-demo.webp` | 768 × 512 |
+| Feature cards | `feature-*.webp` | 448 × 320 |
+| Module cards | `module-*.webp` | 448 × 320 |
+| About photography | `about-*.webp` | 768 × 512 |
+| Implementation photo | `implementation-training.webp` | 448 × 320 |
+| Intro video, poster and captions | `saims-introduction-demo.mp4`, `saims-video-poster.webp`, `saims-introduction-demo.vtt` | 16:9 |
+
+Keep photos compressed as WebP. If the new POS image is a real screenshot, update the description and caption in `src/lib/marketing-assets.ts` and `src/components/saims-site.tsx`. When changing the video, update its transcript in `src/lib/marketing-assets.ts` and replace the WebVTT captions. The player requests the MP4 only after the visitor presses play.
+
+Published CMS cover selections still apply to their pages. To choose one of the new images for a previously published page, select it under **Cover image** and publish the change.

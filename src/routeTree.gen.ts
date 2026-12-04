@@ -15,6 +15,7 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as FaqRouteImport } from './routes/faq'
 import { Route as ImplementationRouteImport } from './routes/implementation'
+import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as PrivacyPolicyRouteImport } from './routes/privacy-policy'
 import { Route as RequestDemoRouteImport } from './routes/request-demo'
 import { Route as SupportRouteImport } from './routes/support'
@@ -23,6 +24,9 @@ import { Route as BlogIndexRouteImport } from './routes/blog.index'
 import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
 import { Route as FeaturesBillingSettlementRouteImport } from './routes/features.billing-settlement'
 import { Route as FeaturesDiscountsTaxesRouteImport } from './routes/features.discounts-taxes'
+import { Route as FeaturesGuestHandlingRouteImport } from './routes/features.guest-handling'
+import { Route as FeaturesKitchenOrderTicketsRouteImport } from './routes/features.kitchen-order-tickets'
+import { Route as FeaturesMenuStockMasterRouteImport } from './routes/features.menu-stock-master'
 import { Route as FeaturesOrderManagementRouteImport } from './routes/features.order-management'
 import { Route as FeaturesSalesReportingRouteImport } from './routes/features.sales-reporting'
 import { Route as FeaturesTableManagementRouteImport } from './routes/features.table-management'
@@ -74,6 +78,11 @@ const ImplementationRoute = ImplementationRouteImport.update({
   path: '/implementation',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PricingRoute = PricingRouteImport.update({
+  id: '/pricing',
+  path: '/pricing',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PrivacyPolicyRoute = PrivacyPolicyRouteImport.update({
   id: '/privacy-policy',
   path: '/privacy-policy',
@@ -113,6 +122,22 @@ const FeaturesBillingSettlementRoute =
 const FeaturesDiscountsTaxesRoute = FeaturesDiscountsTaxesRouteImport.update({
   id: '/features/discounts-taxes',
   path: '/features/discounts-taxes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FeaturesGuestHandlingRoute = FeaturesGuestHandlingRouteImport.update({
+  id: '/features/guest-handling',
+  path: '/features/guest-handling',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FeaturesKitchenOrderTicketsRoute =
+  FeaturesKitchenOrderTicketsRouteImport.update({
+    id: '/features/kitchen-order-tickets',
+    path: '/features/kitchen-order-tickets',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const FeaturesMenuStockMasterRoute = FeaturesMenuStockMasterRouteImport.update({
+  id: '/features/menu-stock-master',
+  path: '/features/menu-stock-master',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FeaturesOrderManagementRoute = FeaturesOrderManagementRouteImport.update({
@@ -225,6 +250,7 @@ export interface FileRoutesByFullPath {
   '/contact': typeof ContactRoute
   '/faq': typeof FaqRoute
   '/implementation': typeof ImplementationRoute
+  '/pricing': typeof PricingRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
   '/request-demo': typeof RequestDemoRoute
   '/support': typeof SupportRoute
@@ -232,6 +258,9 @@ export interface FileRoutesByFullPath {
   '/blog/$slug': typeof BlogSlugRoute
   '/features/billing-settlement': typeof FeaturesBillingSettlementRoute
   '/features/discounts-taxes': typeof FeaturesDiscountsTaxesRoute
+  '/features/guest-handling': typeof FeaturesGuestHandlingRoute
+  '/features/kitchen-order-tickets': typeof FeaturesKitchenOrderTicketsRoute
+  '/features/menu-stock-master': typeof FeaturesMenuStockMasterRoute
   '/features/order-management': typeof FeaturesOrderManagementRoute
   '/features/sales-reporting': typeof FeaturesSalesReportingRoute
   '/features/table-management': typeof FeaturesTableManagementRoute
@@ -261,6 +290,7 @@ export interface FileRoutesByTo {
   '/contact': typeof ContactRoute
   '/faq': typeof FaqRoute
   '/implementation': typeof ImplementationRoute
+  '/pricing': typeof PricingRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
   '/request-demo': typeof RequestDemoRoute
   '/support': typeof SupportRoute
@@ -268,6 +298,9 @@ export interface FileRoutesByTo {
   '/blog/$slug': typeof BlogSlugRoute
   '/features/billing-settlement': typeof FeaturesBillingSettlementRoute
   '/features/discounts-taxes': typeof FeaturesDiscountsTaxesRoute
+  '/features/guest-handling': typeof FeaturesGuestHandlingRoute
+  '/features/kitchen-order-tickets': typeof FeaturesKitchenOrderTicketsRoute
+  '/features/menu-stock-master': typeof FeaturesMenuStockMasterRoute
   '/features/order-management': typeof FeaturesOrderManagementRoute
   '/features/sales-reporting': typeof FeaturesSalesReportingRoute
   '/features/table-management': typeof FeaturesTableManagementRoute
@@ -298,6 +331,7 @@ export interface FileRoutesById {
   '/contact': typeof ContactRoute
   '/faq': typeof FaqRoute
   '/implementation': typeof ImplementationRoute
+  '/pricing': typeof PricingRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
   '/request-demo': typeof RequestDemoRoute
   '/support': typeof SupportRoute
@@ -305,6 +339,9 @@ export interface FileRoutesById {
   '/blog/$slug': typeof BlogSlugRoute
   '/features/billing-settlement': typeof FeaturesBillingSettlementRoute
   '/features/discounts-taxes': typeof FeaturesDiscountsTaxesRoute
+  '/features/guest-handling': typeof FeaturesGuestHandlingRoute
+  '/features/kitchen-order-tickets': typeof FeaturesKitchenOrderTicketsRoute
+  '/features/menu-stock-master': typeof FeaturesMenuStockMasterRoute
   '/features/order-management': typeof FeaturesOrderManagementRoute
   '/features/sales-reporting': typeof FeaturesSalesReportingRoute
   '/features/table-management': typeof FeaturesTableManagementRoute
@@ -336,6 +373,7 @@ export interface FileRouteTypes {
     | '/contact'
     | '/faq'
     | '/implementation'
+    | '/pricing'
     | '/privacy-policy'
     | '/request-demo'
     | '/support'
@@ -343,6 +381,9 @@ export interface FileRouteTypes {
     | '/blog/$slug'
     | '/features/billing-settlement'
     | '/features/discounts-taxes'
+    | '/features/guest-handling'
+    | '/features/kitchen-order-tickets'
+    | '/features/menu-stock-master'
     | '/features/order-management'
     | '/features/sales-reporting'
     | '/features/table-management'
@@ -372,6 +413,7 @@ export interface FileRouteTypes {
     | '/contact'
     | '/faq'
     | '/implementation'
+    | '/pricing'
     | '/privacy-policy'
     | '/request-demo'
     | '/support'
@@ -379,6 +421,9 @@ export interface FileRouteTypes {
     | '/blog/$slug'
     | '/features/billing-settlement'
     | '/features/discounts-taxes'
+    | '/features/guest-handling'
+    | '/features/kitchen-order-tickets'
+    | '/features/menu-stock-master'
     | '/features/order-management'
     | '/features/sales-reporting'
     | '/features/table-management'
@@ -408,6 +453,7 @@ export interface FileRouteTypes {
     | '/contact'
     | '/faq'
     | '/implementation'
+    | '/pricing'
     | '/privacy-policy'
     | '/request-demo'
     | '/support'
@@ -415,6 +461,9 @@ export interface FileRouteTypes {
     | '/blog/$slug'
     | '/features/billing-settlement'
     | '/features/discounts-taxes'
+    | '/features/guest-handling'
+    | '/features/kitchen-order-tickets'
+    | '/features/menu-stock-master'
     | '/features/order-management'
     | '/features/sales-reporting'
     | '/features/table-management'
@@ -445,6 +494,7 @@ export interface RootRouteChildren {
   ContactRoute: typeof ContactRoute
   FaqRoute: typeof FaqRoute
   ImplementationRoute: typeof ImplementationRoute
+  PricingRoute: typeof PricingRoute
   PrivacyPolicyRoute: typeof PrivacyPolicyRoute
   RequestDemoRoute: typeof RequestDemoRoute
   SupportRoute: typeof SupportRoute
@@ -452,6 +502,9 @@ export interface RootRouteChildren {
   BlogSlugRoute: typeof BlogSlugRoute
   FeaturesBillingSettlementRoute: typeof FeaturesBillingSettlementRoute
   FeaturesDiscountsTaxesRoute: typeof FeaturesDiscountsTaxesRoute
+  FeaturesGuestHandlingRoute: typeof FeaturesGuestHandlingRoute
+  FeaturesKitchenOrderTicketsRoute: typeof FeaturesKitchenOrderTicketsRoute
+  FeaturesMenuStockMasterRoute: typeof FeaturesMenuStockMasterRoute
   FeaturesOrderManagementRoute: typeof FeaturesOrderManagementRoute
   FeaturesSalesReportingRoute: typeof FeaturesSalesReportingRoute
   FeaturesTableManagementRoute: typeof FeaturesTableManagementRoute
@@ -519,6 +572,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ImplementationRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/pricing': {
+      id: '/pricing'
+      path: '/pricing'
+      fullPath: '/pricing'
+      preLoaderRoute: typeof PricingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/privacy-policy': {
       id: '/privacy-policy'
       path: '/privacy-policy'
@@ -573,6 +633,27 @@ declare module '@tanstack/react-router' {
       path: '/features/discounts-taxes'
       fullPath: '/features/discounts-taxes'
       preLoaderRoute: typeof FeaturesDiscountsTaxesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/features/guest-handling': {
+      id: '/features/guest-handling'
+      path: '/features/guest-handling'
+      fullPath: '/features/guest-handling'
+      preLoaderRoute: typeof FeaturesGuestHandlingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/features/kitchen-order-tickets': {
+      id: '/features/kitchen-order-tickets'
+      path: '/features/kitchen-order-tickets'
+      fullPath: '/features/kitchen-order-tickets'
+      preLoaderRoute: typeof FeaturesKitchenOrderTicketsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/features/menu-stock-master': {
+      id: '/features/menu-stock-master'
+      path: '/features/menu-stock-master'
+      fullPath: '/features/menu-stock-master'
+      preLoaderRoute: typeof FeaturesMenuStockMasterRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/features/order-management': {
@@ -725,6 +806,7 @@ const rootRouteChildren: RootRouteChildren = {
   ContactRoute: ContactRoute,
   FaqRoute: FaqRoute,
   ImplementationRoute: ImplementationRoute,
+  PricingRoute: PricingRoute,
   PrivacyPolicyRoute: PrivacyPolicyRoute,
   RequestDemoRoute: RequestDemoRoute,
   SupportRoute: SupportRoute,
@@ -732,6 +814,9 @@ const rootRouteChildren: RootRouteChildren = {
   BlogSlugRoute: BlogSlugRoute,
   FeaturesBillingSettlementRoute: FeaturesBillingSettlementRoute,
   FeaturesDiscountsTaxesRoute: FeaturesDiscountsTaxesRoute,
+  FeaturesGuestHandlingRoute: FeaturesGuestHandlingRoute,
+  FeaturesKitchenOrderTicketsRoute: FeaturesKitchenOrderTicketsRoute,
+  FeaturesMenuStockMasterRoute: FeaturesMenuStockMasterRoute,
   FeaturesOrderManagementRoute: FeaturesOrderManagementRoute,
   FeaturesSalesReportingRoute: FeaturesSalesReportingRoute,
   FeaturesTableManagementRoute: FeaturesTableManagementRoute,

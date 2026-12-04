@@ -4,6 +4,9 @@ import { z } from "zod";
 import { documentSchema, isArticle, normalizePath, type DocumentContent, type ManagedDocument } from "../lib/cms-model";
 import { publicCatalog, staticPagePaths } from "../lib/public-catalog";
 import { photography } from "../lib/public-photography";
+import { marketingAssetList } from "../lib/marketing-assets";
+
+const bundledMedia = [...Object.values(photography), ...marketingAssetList];
 import { audit, HttpError, requirePermission, type AdminUser } from "./admin.server";
 import { database, rows, transaction } from "./db.server";
 import { invalidateContent } from "./public.server";
@@ -43,7 +46,7 @@ export async function saveDocument(user: AdminUser, payload: unknown) {
       const [media] = await rows<{ mime: string }>(db, "SELECT mime FROM cms_media_bytes WHERE hash=?", [hash]);
       if (!media || content.image !== mediaURL(hash, media.mime)) throw new HttpError(400, "Choose an existing image from the media library.");
     }
-    if (content.image?.startsWith("/images/") && !Object.values(photography).some((item) => item.image === content.image)) {
+    if (content.image && !content.image.startsWith("/media/") && !bundledMedia.some((item) => item.image === content.image)) {
       throw new HttpError(400, "Choose a bundled website image or upload a replacement.");
     }
     const [existing] = await rows<ManagedDocument>(db, "SELECT path, revision, draft, published FROM cms_documents WHERE path=? FOR UPDATE", [path]);
@@ -83,7 +86,7 @@ export async function listMedia(user: AdminUser) {
   requirePermission(user, "media.manage");
   const media = await rows<MediaRow>(database(), "SELECT hash,mime,width,height,alt FROM cms_media_bytes ORDER BY created_at DESC LIMIT 150");
   return [
-    ...Object.values(photography),
+    ...bundledMedia,
     ...media.map((item) => ({ image: mediaURL(item.hash, item.mime), alt: item.alt, width: item.width, height: item.height })),
   ];
 }
